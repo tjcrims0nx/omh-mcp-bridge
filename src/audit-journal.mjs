@@ -1,4 +1,6 @@
-import { open, realpath, unlink, readFile, writeFile } from 'node:fs/promises';
+import { open, realpath, unlink, readFile, lstat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { constants } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { isAbsolute, dirname, basename, join } from 'node:path';
@@ -35,6 +37,61 @@ export function verifyJournal(raw){
   }
   return {count,previous};
 }
+// Windows Node mode bits do not represent NTFS ACLs. Create an empty file
+// exclusively, restrict its ACL before writing any contents, and verify
+// existing files rather than silently repairing or trusting their ACLs.
+// The containing directory must remain trusted and operator-owned.
+const execFileAsync=promisify(execFile);
+const windowsAclScript=[
+  "$ErrorActionPreference='Stop'",
+  "$p=$env:OMH_AUDIT_ACL_PATH",
+  "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User",
+  "$acl=Get-Acl -LiteralPath $p",
+  "if ($env:OMH_AUDIT_ACL_CREATE -eq '1') {",
+  "  $acl.SetAccessRuleProtection($true,$false)",
+  "  foreach ($rule in @($acl.GetAccessRules($true,$false,[System.Security.Principal.SecurityIdentifier]))) { $acl.RemoveAccessRuleSpecific($rule) }",
+  "  $acl.SetOwner($sid)",
+  "  $rule=New-Object System.Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')",
+  "  $acl.AddAccessRule($rule)",
+  "  Set-Acl -LiteralPath $p -AclObject $acl",
+  "  $acl=Get-Acl -LiteralPath $p",
+  "}",
+  "$rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))",
+  "if (!$acl.AreAccessRulesProtected -or $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or $rules.Count -ne 1) { throw 'Private audit ACL required' }",
+  "$r=$rules[0]",
+  "if ($r.IdentityReference.Value -ne $sid.Value -or $r.IsInherited -or $r.AccessControlType -ne 'Allow' -or ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { throw 'Private audit ACL required' }"
+].join('; ');
+async function verifyWindowsAcl(path,created){
+  const root=process.env.SystemRoot||process.env.SYSTEMROOT;
+  if(!root||!isAbsolute(root))throw new Error('Private audit ACL required');
+  const env={SystemRoot:root,WINDIR:root,OMH_AUDIT_ACL_PATH:path,OMH_AUDIT_ACL_CREATE:created?'1':'0'};
+  for(const key of ['TEMP','TMP'])if(process.env[key])env[key]=process.env[key];
+  try{
+    await execFileAsync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
+      ['-NoLogo','-NoProfile','-NonInteractive','-Command',windowsAclScript],
+      {env,windowsHide:true,timeout:15000,maxBuffer:16384});
+  }catch{throw new Error('Private audit ACL required');}
+}
+async function openPrivateFile(path,flags){
+  const nofollow=constants.O_NOFOLLOW||0;
+  let file,created=false;
+  try{
+    try{file=await open(path,flags|nofollow);}
+    catch(e){
+      if(e.code!=='ENOENT')throw e;
+      file=await open(path,constants.O_CREAT|constants.O_EXCL|constants.O_RDWR|flags|nofollow,0o600);
+      created=true;
+    }
+    const info=await file.stat();
+    const named=await lstat(path);
+    if(!info.isFile()||!named.isFile()||info.nlink!==1||named.dev!==info.dev||named.ino!==info.ino)
+      throw new Error('Private audit file required');
+    if(process.platform==='win32')await verifyWindowsAcl(path,created);
+    else if((info.mode&0o077)!==0||info.uid!==process.getuid())throw new Error('Private audit file required');
+    return {file,created};
+  }catch(e){if(file)await file.close();throw e;}
+}
+
 // Single trusted writer, private operator-owned directory. No external checkpoint yet.
 export async function openAuditJournal(path){
   if(!isAbsolute(path)) throw new Error('Absolute audit path required');
@@ -58,17 +115,15 @@ export async function openAuditJournal(path){
     // with owner-only permissions. This is a correlation hash, not a MAC:
     // an attacker with filesystem access can recompute digests, but the journal
     // still never contains argument CONTENTS.
-    try { salt=(await readFile(saltPath,'utf8')).trim(); }
-    catch(e){
-      if(e.code!=='ENOENT') throw e;
-      salt=randomBytes(32).toString('hex');
-      const sf=await open(saltPath,'wx',0o600);
-      try{ await sf.writeFile(salt+'\n'); await sf.sync(); } finally{ await sf.close(); }
-    }
+    const {file:sf,created:createdSalt}=await openPrivateFile(saltPath,constants.O_RDONLY);
+    try{
+      if(createdSalt){
+        salt=randomBytes(32).toString('hex');
+        await sf.writeFile(salt+'\n'); await sf.sync();
+      }else salt=(await sf.readFile('utf8')).trim();
+    }finally{await sf.close();}
     if(!/^[0-9a-f]{64}$/.test(salt)) throw new Error('Invalid audit salt');
-    file=await open(path,constants.O_CREAT|constants.O_RDWR|constants.O_APPEND|(constants.O_NOFOLLOW||0),0o600);
-    const stat=await file.stat();
-    if(!stat.isFile() || stat.nlink!==1 || (process.platform!=='win32' && (stat.mode&0o077))) throw new Error('Private audit file required');
+    ({file}=await openPrivateFile(path,constants.O_RDWR|constants.O_APPEND));
     state=verifyJournal(await file.readFile('utf8'));
   } catch(e){try{if(file) await file.close();}finally{await release();}throw e;}
   let queue=Promise.resolve(), closed=false, failed=false;

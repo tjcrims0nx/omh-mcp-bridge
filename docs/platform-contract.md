@@ -54,11 +54,16 @@ A valid journal is a newline-delimited sequence of records. Each record has:
 An empty journal verifies with count zero and the genesis hash, so a valid
 journal need not contain every lifecycle phase.
 
-New journals and salts are created with mode `0600`. On non-Windows, the
-existing journal must be a single-link regular file with no group/other mode
-bits. Existing salt content is validated as 64 lowercase hex characters, but
-its mode is not rechecked. An existing journal or salt may therefore have been
-created with different permissions.
+New journals and salts are created empty and exclusively, then checked before
+any contents are written. On POSIX both files must be single-link regular files
+owned by the current user, without group/other permission bits. On Windows
+the built-in Windows PowerShell ACL APIs are used to disable inheritance and
+grant only the current user full control before writing; existing files must
+have that protected owner-only ACL, or opening fails closed. Windows POSIX mode
+bits are not used as evidence of access control. Existing permissive files
+are not silently rewritten. The containing directory must be private and
+operator-owned, and privileged OS administrators are outside this boundary.
+Salt content must be 64 lowercase hex characters.
 
 `verifyJournal` accepts the exact byte stream written by the journal and detects
 edits to retained records or an incomplete final record. It verifies a hash-chain

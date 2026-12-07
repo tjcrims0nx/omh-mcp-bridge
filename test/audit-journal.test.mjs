@@ -1,10 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,rm,chmod,stat} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {openAuditJournal,verifyJournal} from '../src/audit-journal.mjs';
+function windowsAcl(path,script){
+ const root=process.env.SystemRoot||process.env.SYSTEMROOT;
+ return execFileSync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
+  ['-NoLogo','-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; "+script],
+  {env:{...process.env,OMH_TEST_ACL_PATH:path},encoding:'utf8',windowsHide:true,timeout:15000}).trim();
+}
+async function assertPrivate(path){
+ if(process.platform==='win32'){
+  const result=windowsAcl(path,[
+   "$a=Get-Acl -LiteralPath $env:OMH_TEST_ACL_PATH",
+   "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
+   "$rules=@($a.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))",
+   "@{owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value;current=$sid;protected=$a.AreAccessRulesProtected;rules=@($rules | ForEach-Object {@{sid=$_.IdentityReference.Value;type=$_.AccessControlType.ToString();inherited=$_.IsInherited;rights=[int]$_.FileSystemRights}})} | ConvertTo-Json -Compress -Depth 4"
+  ].join('; '));
+  const acl=JSON.parse(result);
+  assert.equal(acl.owner,acl.current);
+  assert.equal(acl.protected,true);
+  assert.equal(acl.rules.length,1);
+  assert.equal(acl.rules[0].sid,acl.current);
+  assert.equal(acl.rules[0].type,'Allow');
+  assert.equal(acl.rules[0].inherited,false);
+  assert.equal(acl.rules[0].rights & 2032127,2032127,'owner must have full control');
+ }else{
+  const s=await stat(path);
+  assert.equal(s.mode&0o777,0o600,'file must be owner-only');
+ }
+}
+async function grantOtherRead(path){
+ if(process.platform==='win32'){
+  windowsAcl(path,[
+   "$a=Get-Acl -LiteralPath $env:OMH_TEST_ACL_PATH",
+   "$everyone=New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0')",
+   "$rule=New-Object System.Security.AccessControl.FileSystemAccessRule($everyone,'Read','Allow')",
+   "$a.AddAccessRule($rule)",
+   "Set-Acl -LiteralPath $env:OMH_TEST_ACL_PATH -AclObject $a"
+  ].join('; '));
+ }else await chmod(path,0o644);
+}
+
 test('persistent journal serializes writes, redacts and rejects tampering',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'omh-audit-'));
  const path=join(dir,'audit.jsonl');
@@ -42,9 +82,8 @@ test('digestArgs is canonical-order deterministic and salt persists across reope
  // Salt file exists, owner-only, 64 hex chars.
  const salt=await readFile(path+'.salt','utf8');
  assert.match(salt.trim(),/^[0-9a-f]{64}$/);
- const {stat}=await import('node:fs/promises');
- const s=await stat(path+'.salt');
- assert.equal(s.mode&0o777,0o600,'salt must be owner-only');
+ await assertPrivate(path+'.salt');
+ await assertPrivate(path);
  await rm(dir,{recursive:true,force:true});
 });
 
@@ -101,4 +140,18 @@ test('exclusive writer lock blocks other processes and permits clean reopen',asy
   const next=await openAuditJournal(path);
   await next.close();
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('audit reopens fail closed if salt or journal grants another principal read access',async()=>{
+ for(const suffix of ['.salt','']){
+  const dir=await mkdtemp(join(tmpdir(),'omh-acl-'));
+  const path=join(dir,'audit.jsonl');
+  try{
+   const journal=await openAuditJournal(path);
+   await journal.close();
+   await assertPrivate(path+suffix);
+   await grantOtherRead(path+suffix);
+   await assert.rejects(openAuditJournal(path),/Private audit (file|ACL) required/);
+  }finally{await rm(dir,{recursive:true,force:true});}
+ }
 });
