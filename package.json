@@ -13,7 +13,7 @@
   },
   "scripts": {
     "check": "node --check src/audit-journal.mjs && node --check src/authorized-evidence.mjs && node --check src/desktop-bridge.mjs && node --check src/evidence-client.mjs && node --check src/https-transport.mjs && node --check src/schema.mjs",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
     "node-forge": "1.3.2"

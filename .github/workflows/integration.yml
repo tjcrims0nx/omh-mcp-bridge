@@ -20,6 +20,6 @@ jobs:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
       - run: npm run check
-      - run: node --test test/
+      - run: npm test
         env:
           TEST_PYTHON: ${{ env.pythonLocation }}/${{ runner.os == 'Windows' && 'python.exe' || 'bin/python' }}
