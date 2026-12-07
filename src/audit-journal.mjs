@@ -44,33 +44,58 @@ export function verifyJournal(raw){
 const execFileAsync=promisify(execFile);
 const windowsAclScript=[
   "$ErrorActionPreference='Stop'",
-  "$p=$env:OMH_AUDIT_ACL_PATH",
-  "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User",
-  "$acl=Get-Acl -LiteralPath $p",
-  "if ($env:OMH_AUDIT_ACL_CREATE -eq '1') {",
-  "  $acl.SetAccessRuleProtection($true,$false)",
-  "  foreach ($rule in @($acl.GetAccessRules($true,$false,[System.Security.Principal.SecurityIdentifier]))) { $acl.RemoveAccessRuleSpecific($rule) }",
-  "  $acl.SetOwner($sid)",
-  "  $rule=New-Object System.Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')",
-  "  $acl.AddAccessRule($rule)",
-  "  Set-Acl -LiteralPath $p -AclObject $acl",
-  "  $acl=Get-Acl -LiteralPath $p",
-  "}",
-  "$rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))",
-  "if (!$acl.AreAccessRulesProtected -or $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or $rules.Count -ne 1) { throw 'Private audit ACL required' }",
-  "$r=$rules[0]",
-  "if ($r.IdentityReference.Value -ne $sid.Value -or $r.IsInherited -or $r.AccessControlType -ne 'Allow' -or ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { throw 'Private audit ACL required' }"
-].join('; ');
+  "$ProgressPreference='SilentlyContinue'",
+  "$stage='identity'",
+  "try {",
+  "  $p=$env:OMH_AUDIT_ACL_PATH",
+  "  $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User",
+  "  if ($env:OMH_AUDIT_ACL_CREATE -eq '1') {",
+  "    $stage='construct'",
+  "    $acl=[System.Security.AccessControl.FileSecurity]::new()",
+  "    $acl.SetAccessRuleProtection($true,$false)",
+  "    $acl.SetOwner($sid)",
+  "    $rule=[System.Security.AccessControl.FileSystemAccessRule]::new($sid,[System.Security.AccessControl.FileSystemRights]::FullControl,[System.Security.AccessControl.AccessControlType]::Allow)",
+  "    $acl.AddAccessRule($rule)",
+  "    $stage='apply'",
+  "    [System.IO.File]::SetAccessControl($p,$acl)",
+  "  }",
+  "  $stage='read'",
+  "  $acl=[System.IO.File]::GetAccessControl($p)",
+  "  $stage='verify'",
+  "  $rules=@($acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))",
+  "  if (!$acl.AreAccessRulesProtected -or $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or $rules.Count -ne 1) { throw 'ACL mismatch' }",
+  "  $r=$rules[0]",
+  "  if ($r.IdentityReference.Value -ne $sid.Value -or $r.IsInherited -or $r.AccessControlType -ne 'Allow' -or ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl) { throw 'ACL mismatch' }",
+  "  [Console]::Out.WriteLine('ACL_OK')",
+  "} catch {",
+  "  [Console]::Out.WriteLine('ACL_STAGE:'+ $stage)",
+  "  exit 1",
+  "}"
+].join('\n');
+const encodedAclScript=Buffer.from(windowsAclScript,'utf16le').toString('base64');
 async function verifyWindowsAcl(path,created){
   const root=process.env.SystemRoot||process.env.SYSTEMROOT;
-  if(!root||!isAbsolute(root))throw new Error('Private audit ACL required');
-  const env={SystemRoot:root,WINDIR:root,OMH_AUDIT_ACL_PATH:path,OMH_AUDIT_ACL_CREATE:created?'1':'0'};
-  for(const key of ['TEMP','TMP'])if(process.env[key])env[key]=process.env[key];
+  if(!root||!isAbsolute(root))throw new Error('Private audit ACL required (system-root)');
+  // PowerShell needs the OS/profile startup environment, but must never
+  // inherit provider keys or other arbitrary application variables.
+  const env={SystemRoot:root,WINDIR:root,PATH:join(root,'System32')+';'+root,
+    OMH_AUDIT_ACL_PATH:path,OMH_AUDIT_ACL_CREATE:created?'1':'0'};
+  for(const key of ['TEMP','TMP','USERPROFILE','HOMEDRIVE','HOMEPATH','APPDATA','LOCALAPPDATA','ProgramData','ProgramFiles','ProgramFiles(x86)','CommonProgramFiles','PSModulePath']){
+    if(process.env[key])env[key]=process.env[key];
+  }
   try{
-    await execFileAsync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
-      ['-NoLogo','-NoProfile','-NonInteractive','-Command',windowsAclScript],
+    const operation=execFileAsync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
+      ['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',encodedAclScript],
       {env,windowsHide:true,timeout:15000,maxBuffer:16384});
-  }catch{throw new Error('Private audit ACL required');}
+    // A redirected but open stdin can make Windows PowerShell wait for input.
+    operation.child.stdin.end();
+    const {stdout}=await operation;
+    if(stdout.trim()!=='ACL_OK')throw new Error('unexpected output');
+  }catch(e){
+    // Only fixed, non-sensitive stage identifiers leave the helper.
+    const stage=String(e.stdout||'').match(/ACL_STAGE:(identity|construct|apply|read|verify)(?:\r?\n|$)/)?.[1];
+    throw new Error('Private audit ACL required ('+(stage||(e.killed?'timeout':'helper-failed'))+')');
+  }
 }
 async function openPrivateFile(path,flags){
   const nofollow=constants.O_NOFOLLOW||0;
@@ -86,8 +111,19 @@ async function openPrivateFile(path,flags){
     const named=await lstat(path);
     if(!info.isFile()||!named.isFile()||info.nlink!==1||named.dev!==info.dev||named.ino!==info.ino)
       throw new Error('Private audit file required');
-    if(process.platform==='win32')await verifyWindowsAcl(path,created);
-    else if((info.mode&0o077)!==0||info.uid!==process.getuid())throw new Error('Private audit file required');
+    if(process.platform==='win32'){
+      // Release the data handle before changing its Windows security descriptor.
+      // The operator-owned directory and exclusive journal lock are required;
+      // recheck the identity after reopening rather than trusting the pathname.
+      await file.close();
+      file=undefined;
+      await verifyWindowsAcl(path,created);
+      file=await open(path,(created?constants.O_RDWR:flags)|nofollow);
+      const reopened=await file.stat();
+      const current=await lstat(path);
+      if(!reopened.isFile()||!current.isFile()||reopened.nlink!==1||current.dev!==info.dev||current.ino!==info.ino||reopened.dev!==info.dev||reopened.ino!==info.ino)
+        throw new Error('Private audit file required');
+    }else if((info.mode&0o077)!==0||info.uid!==process.getuid())throw new Error('Private audit file required');
     return {file,created};
   }catch(e){if(file)await file.close();throw e;}
 }

@@ -9,8 +9,8 @@ import {openAuditJournal,verifyJournal} from '../src/audit-journal.mjs';
 function windowsAcl(path,script){
  const root=process.env.SystemRoot||process.env.SYSTEMROOT;
  return execFileSync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
-  ['-NoLogo','-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; "+script],
-  {env:{...process.env,OMH_TEST_ACL_PATH:path},encoding:'utf8',windowsHide:true,timeout:15000}).trim();
+  ['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop'; "+script,'utf16le').toString('base64')],
+  {env:{...process.env,OMH_TEST_ACL_PATH:path},encoding:'utf8',windowsHide:true,timeout:15000,stdio:['ignore','pipe','pipe']}).trim();
 }
 async function assertPrivate(path){
  if(process.platform==='win32'){
