@@ -15,12 +15,19 @@ function windowsAcl(path,script){
 async function assertPrivate(path){
  if(process.platform==='win32'){
   const result=windowsAcl(path,[
-   "$a=Get-Acl -LiteralPath $env:OMH_TEST_ACL_PATH",
+   "$a=[System.IO.File]::GetAccessControl($env:OMH_TEST_ACL_PATH)",
    "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
    "$rules=@($a.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]))",
-   "@{owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value;current=$sid;protected=$a.AreAccessRulesProtected;rules=@($rules | ForEach-Object {@{sid=$_.IdentityReference.Value;type=$_.AccessControlType.ToString();inherited=$_.IsInherited;rights=[int]$_.FileSystemRights}})} | ConvertTo-Json -Compress -Depth 4"
-  ].join('; '));
-  const acl=JSON.parse(result);
+   "[Console]::WriteLine($a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value)",
+   "[Console]::WriteLine($sid)",
+   "[Console]::WriteLine($a.AreAccessRulesProtected)",
+   "foreach ($r in $rules) { [Console]::WriteLine(($r.IdentityReference.Value + '|' + $r.AccessControlType.ToString() + '|' + $r.IsInherited.ToString() + '|' + [int]$r.FileSystemRights)) }"
+  ].join('\n'));
+  const [owner,current,protectedValue,...ruleLines]=result.split(/\r?\n/);
+  const acl={owner,current,protected:protectedValue==='True',rules:ruleLines.map(line=>{
+   const [sid,type,inherited,rights]=line.split('|');
+   return {sid,type,inherited:inherited==='True',rights:Number(rights)};
+  })};
   assert.equal(acl.owner,acl.current);
   assert.equal(acl.protected,true);
   assert.equal(acl.rules.length,1);
@@ -36,12 +43,17 @@ async function assertPrivate(path){
 async function grantOtherRead(path){
  if(process.platform==='win32'){
   windowsAcl(path,[
-   "$a=Get-Acl -LiteralPath $env:OMH_TEST_ACL_PATH",
-   "$everyone=New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0')",
-   "$rule=New-Object System.Security.AccessControl.FileSystemAccessRule($everyone,'Read','Allow')",
+   "$p=$env:OMH_TEST_ACL_PATH",
+   "$a=[System.IO.File]::GetAccessControl($p)",
+   "$everyone=[System.Security.Principal.SecurityIdentifier]::new('S-1-1-0')",
+   "$rule=[System.Security.AccessControl.FileSystemAccessRule]::new($everyone,[System.Security.AccessControl.FileSystemRights]::Read,[System.Security.AccessControl.AccessControlType]::Allow)",
    "$a.AddAccessRule($rule)",
-   "Set-Acl -LiteralPath $env:OMH_TEST_ACL_PATH -AclObject $a"
-  ].join('; '));
+   "[System.IO.File]::SetAccessControl($p,$a)",
+   "$after=[System.IO.File]::GetAccessControl($p)",
+   "$found=$false",
+   "foreach ($r in $after.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])) { if ($r.IdentityReference.Value -eq 'S-1-1-0' -and $r.AccessControlType -eq 'Allow' -and ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::Read) -eq [System.Security.AccessControl.FileSystemRights]::Read) { $found=$true } }",
+   "if (!$found) { throw 'Test setup failed to grant read access' }"
+  ].join('\n'));
  }else await chmod(path,0o644);
 }
 
