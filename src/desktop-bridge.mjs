@@ -22,17 +22,17 @@ export async function connectDesktopBridge(options,{authorize,auditPath}={}){
   } catch(e){if(e.code!=='ENOENT') throw e;}
   const journal=await openAuditJournal(target);
   let bridge;
-  try{bridge=await connectAuthorizedEvidence(config,{authorize,audit:e=>journal.append(e)});}
+  try{bridge=await connectAuthorizedEvidence(config,{authorize,audit:e=>journal.append(e),digest:a=>journal.digestArgs(a)});}
   catch(e){await journal.close();throw e;}
   let closing, closed=false;
   const pending=new Set();
   return Object.freeze({
-    tools:bridge.tools,
+    get tools(){return bridge.tools;},
     get pid(){return bridge.pid;},
     get disconnected(){return bridge.disconnected;},
-    async call(name,args={}){
+    async call(name,args={},options){
       if(closed) throw new Error('Bridge closed');
-      const work=bridge.call(name,args);
+      const work=bridge.call(name,args,options);
       pending.add(work);
       try{return await work;}finally{pending.delete(work);}
     },

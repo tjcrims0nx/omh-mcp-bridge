@@ -4,5 +4,8 @@ let package = Package(
     name: "OMHMCP",
     platforms: [.iOS(.v16), .macOS(.v13)],
     products: [.library(name: "OMHMCP", targets: ["OMHMCP"])],
-    targets: [.target(name: "OMHMCP")]
+    targets: [
+        .target(name: "OMHMCP"),
+        .testTarget(name: "OMHMCPTests", dependencies: ["OMHMCP"])
+    ]
 )

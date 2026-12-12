@@ -22,25 +22,28 @@ export async function connectEvidence({ executable, python, database, server }) 
   try {
     await client.connect(transport);
     if (client.getServerVersion()?.name !== 'openmind-jailbreak-lab-evidence') throw new Error('Unexpected server identity');
-    const seen = new Set();
+    // Keep the full tool definitions (name + inputSchema) so the host can
+    // validate arguments against each tool's declared schema before dispatch.
+    const seen = new Map();
     let cursor;
     do {
       const page = await client.listTools(cursor ? {cursor} : undefined);
       for (const tool of page.tools) {
         if (!allowed.includes(tool.name) || seen.has(tool.name)) throw new Error('Unexpected evidence tool');
-        seen.add(tool.name);
+        seen.set(tool.name, Object.freeze(tool.inputSchema));
       }
       cursor = page.nextCursor;
       if (cursor && (!page.tools.length || seen.size >= allowed.length)) throw new Error('Invalid tool pagination');
     } while (cursor);
     if (seen.size !== allowed.length) throw new Error('Incomplete evidence tools');
     return Object.freeze({
-      tools: Object.freeze([...seen]),
+      tools: Object.freeze([...seen.keys()]),
+      schemas: Object.freeze(Object.fromEntries(seen)),
       get disconnected() { return disconnected; },
       get pid() { return transport.pid; },
-      async call(name, args = {}) {
+      async call(name, args = {}, options) {
         if (!allowed.includes(name)) throw new Error('Forbidden evidence tool');
-        return client.callTool({name, arguments:args});
+        return client.callTool({name, arguments:args}, undefined, options);
       },
       close: () => client.close()
     });

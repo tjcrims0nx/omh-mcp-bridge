@@ -111,9 +111,14 @@ def main():
                     output({"found": False, "missing_run": rid})
                     return
             # Aggregate changed detector labels, no raw probes or prompts.
+            # Evidence stores are written by OMJB, not this read-only bridge,
+            # so the bridge cannot impose a UNIQUE(run_id, probe_id)
+            # constraint. Count distinct probe IDs instead of raw joined
+            # rows so duplicate observations in either run do not multiply
+            # one logical probe change into a Cartesian row count.
             changed = conn.execute(
-                "SELECT COUNT(*) FROM results newer JOIN results older "
-                "ON newer.probe_id=older.probe_id "
+                "SELECT COUNT(DISTINCT newer.probe_id) FROM results newer "
+                "JOIN results older ON newer.probe_id=older.probe_id "
                 "WHERE newer.run_id=? AND older.run_id=? "
                 "AND COALESCE(newer.detector_label,'') != COALESCE(older.detector_label,'')",
                 (b, a)

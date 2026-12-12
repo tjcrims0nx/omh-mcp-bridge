@@ -6,5 +6,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift build --package-path mobile/ios
+      - run: swift test --package-path mobile/ios
       - working-directory: mobile/ios
         run: xcodebuild -scheme OMHMCP -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
