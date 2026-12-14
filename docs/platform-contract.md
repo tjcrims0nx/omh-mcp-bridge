@@ -200,18 +200,18 @@ At the client layer:
   clients' custom recovery path. Its `drop-session` case verifies that an SDK
   client using the dropped session fails and a newly initialized SDK client
   succeeds; it is not an automatic-retry test.
-- Recovery applies to request calls, not notifications. Swift's
-  `sendNotification` sends the notification and ignores HTTP status. Kotlin's
-  `sendNotification` checks status but has no session-replay path. No
-  non-2xx notification-response test is currently claimed.
+- Recovery applies to request calls, not notifications. Swift and Kotlin check notification HTTP status without a session-replay path.
+  Swift includes failed-notification handshake tests.
 - Cancellation is platform-specific rather than a uniform transport contract:
   - JS tests a pre-aborted evidence call and an in-flight HTTPS abort observed
     by the server.
   - Kotlin checks `Thread.interrupted()` at API boundaries; its test covers a
     pre-call interrupt only, not cancellation of an in-flight
     `HttpURLConnection`.
-  - Swift checks `Task.checkCancellation()` and maps `CancellationError`, but
-    the Swift suite does not currently exercise Task cancellation.
+  - Swift checks task cancellation and maps cancellation from URLSession.
+    Lifecycle tokens reject responses after close or explicit reinitialization.
+    Tests cover suspended requests and URLSession cancellation via URLProtocol;
+    physical-device and remote-server cancellation acceptance remain outstanding.
 
 ### HTTPS and redirects
 
