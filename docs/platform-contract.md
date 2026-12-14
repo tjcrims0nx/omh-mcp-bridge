@@ -90,12 +90,31 @@ journal may contain additional valid records after the signed prefix, but
 the signed prefix must still match. Missing fields, wrong keys, wrong
 journal identity and invalid signatures are rejected.
 
-This is an opt-in verification API, not automatic external receipt storage
-or signing infrastructure. An omitted checkpoint preserves the legacy
-hash-chain-only behavior. Rollback of records after the last independent
-receipt, or substitution of an older valid receipt by an untrusted host,
-is outside the guarantee. The operator must enforce receipt freshness.
-No private signing key belongs in the bridge, renderer or model context.
+The operator can retain the latest receipt in an independently administered
+filesystem store using `publishAuditCheckpoint(path, raw, {journalId, privateKey,
+initialize: true})` for explicit first-time initialization. Thereafter omit
+`initialize`: publication verifies the previous signed prefix, rejects rollback
+or a divergent prefix, and replaces the receipt atomically under an exclusive
+publication lock. A leftover lock requires operator review. The receipt file
+is synced before replacement; directory sync is attempted on POSIX. Windows
+and remote filesystems require a separately verified storage durability policy.
+
+Pass `auditCheckpointStore: {path, journalId, publicKey}` to
+`connectDesktopBridge` (or `checkpointStore` to `openAuditJournal`) to load the
+current receipt on each open, while holding the journal writer lock. Missing,
+malformed or invalid receipts fail closed. Do not pass both a direct receipt and
+a store. The host must have read-only access to the independently controlled
+store, and the signer must use a verified snapshot from a closed journal.
+The library cannot provision those access controls or prove that a mounted
+store is independent. A second file under the writer's own account is not
+independent storage.
+
+This is opt-in. Omitting both checkpoint sources preserves the legacy
+hash-chain-only behavior. Records after the newest independent receipt are
+not protected against truncation; rollback of the receipt store itself is
+outside the guarantee. The operator must enforce trusted-store freshness,
+backup durability, and publication cadence. No private signing key belongs
+in the bridge, renderer or model context.
 
 An `args_digest` is optional. It is a salted SHA-256 correlation value, not a
 MAC and not proof of authenticity. The audit is not a complete record of data
