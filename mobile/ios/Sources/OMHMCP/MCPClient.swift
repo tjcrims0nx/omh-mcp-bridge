@@ -1,4 +1,5 @@
 import Foundation
+import CoreFoundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -29,16 +30,31 @@ func makeRequestBody(method: String, id: Int? = nil, params: [String: Any]? = ni
     return try JSONSerialization.data(withJSONObject: body)
 }
 
-func parseResponse(_ data: Data) throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
+private func matchesResponseID(_ value: Any?, expected: Int) -> Bool {
+    guard let number = value as? NSNumber,
+          CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+    return number.compare(NSNumber(value: expected)) == .orderedSame
+}
+
+func parseResponse(_ data: Data, expectedID: Int) throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
     guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
         throw MCPClientError.protocolError("Invalid JSON response")
+    }
+    guard obj["jsonrpc"] as? String == "2.0",
+          matchesResponseID(obj["id"], expected: expectedID),
+          obj["method"] == nil,
+          (obj["result"] != nil) != (obj["error"] != nil) else {
+        throw MCPClientError.protocolError("Invalid or mismatched JSON-RPC response")
     }
     if let err = obj["error"] as? [String: Any] {
         let code = err["code"] as? Int ?? -1
         let message = err["message"] as? String ?? "Unknown error"
         return (nil, (code, message))
     }
-    return (obj["result"] as? [String: Any], nil)
+    guard let result = obj["result"] as? [String: Any] else {
+        throw MCPClientError.protocolError("Invalid JSON-RPC result")
+    }
+    return (result, nil)
 }
 
 /// Case-insensitive header lookup. HTTPSClient lowercases keys, but injected
@@ -72,17 +88,23 @@ public actor MCPClient {
         return id
     }
 
-    private func parseTransportBody(_ body: Data, headers: [String: String]) throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
+    private func parseTransportBody(_ body: Data, headers: [String: String], expectedID: Int) throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
         // Streamable HTTP servers may answer with an SSE stream. Only parse
         // it as SSE when the response says so; plain JSON keeps the old path.
         if let contentType = headerValue(headers, "content-type"),
            contentType.lowercased().contains("text/event-stream") {
-            guard let payload = SSEParser.lastJSONPayload(body) else {
-                throw MCPClientError.protocolError("No JSON-RPC payload in SSE response")
+            let matching = SSEParser.parse(body).compactMap { payload -> Data? in
+                let data = Data(payload.utf8)
+                guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                      obj["method"] == nil, matchesResponseID(obj["id"], expected: expectedID) else { return nil }
+                return data
             }
-            return try parseResponse(payload)
+            guard matching.count == 1, let payload = matching.first else {
+                throw MCPClientError.protocolError("Missing or duplicate JSON-RPC response")
+            }
+            return try parseResponse(payload, expectedID: expectedID)
         }
-        return try parseResponse(body)
+        return try parseResponse(body, expectedID: expectedID)
     }
 
     /// Sends a request and applies MCP status semantics.
@@ -92,11 +114,12 @@ public actor MCPClient {
     /// the original request exactly once. `allowSessionRecovery` is false for
     /// the initialize request itself and for the single retry so recovery can
     /// never recurse.
-    private func send(_ data: Data, allowSessionRecovery: Bool = true) async throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
-        try Task.checkCancellation()
+    private func send(_ data: Data, expectedID: Int, allowSessionRecovery: Bool = true) async throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
         do {
+            try Task.checkCancellation()
             let requestSessionID = sessionID
             let (body, status, headers) = try await transport.post(data, sessionID: requestSessionID, protocolVersion: protocolVersion)
+            try Task.checkCancellation()
             if status == 401 || status == 403 { throw MCPClientError.transportError(MCPTransportError.authRequired) }
             if status == 404 && requestSessionID != nil {
                 guard allowSessionRecovery else {
@@ -106,13 +129,14 @@ public actor MCPClient {
                 protocolVersion = nil
                 initialized = false
                 try await initialize(clientName: clientName, clientVersion: clientVersion)
-                return try await send(data, allowSessionRecovery: false)
+                return try await send(data, expectedID: expectedID, allowSessionRecovery: false)
             }
             guard (200..<300).contains(status) else {
                 throw MCPClientError.transportError(MCPTransportError.httpStatus(status))
             }
-            if let sid = headerValue(headers, "mcp-session-id") { sessionID = sid }
-            return try parseTransportBody(body, headers: headers)
+            let response = try parseTransportBody(body, headers: headers, expectedID: expectedID)
+            if response.error == nil, let sid = headerValue(headers, "mcp-session-id") { sessionID = sid }
+            return response
         } catch let e as MCPClientError {
             throw e
         } catch is CancellationError {
@@ -123,14 +147,30 @@ public actor MCPClient {
     }
 
     private func sendNotification(_ method: String) async throws {
-        try Task.checkCancellation()
-        let body = try makeRequestBody(method: method)
-        _ = try await transport.post(body, sessionID: sessionID, protocolVersion: protocolVersion)
+        do {
+            try Task.checkCancellation()
+            let body = try makeRequestBody(method: method)
+            let (_, status, _) = try await transport.post(body, sessionID: sessionID, protocolVersion: protocolVersion)
+            try Task.checkCancellation()
+            if status == 401 || status == 403 { throw MCPClientError.transportError(MCPTransportError.authRequired) }
+            guard (200..<300).contains(status) else {
+                throw MCPClientError.transportError(MCPTransportError.httpStatus(status))
+            }
+        } catch let error as MCPClientError {
+            throw error
+        } catch is CancellationError {
+            throw MCPClientError.cancelled
+        } catch {
+            throw MCPClientError.transportError(error)
+        }
     }
 
     // MARK: Public API
 
     public func initialize(clientName: String = "omh-mcp-ios", clientVersion: String = "0.1.0") async throws {
+        initialized = false
+        sessionID = nil
+        protocolVersion = nil
         self.clientName = clientName
         self.clientVersion = clientVersion
         let id = nextRequestId()
@@ -142,11 +182,17 @@ public actor MCPClient {
         let data = try makeRequestBody(method: "initialize", id: id, params: params)
         // initialize must not enter the 404 recovery path: if a stale session
         // causes a failure here, recursing would loop forever.
-        let (result, error) = try await send(data, allowSessionRecovery: false)
+        let (result, error) = try await send(data, expectedID: id, allowSessionRecovery: false)
         if let error { throw MCPClientError.protocolError("RPC error \(error.code): \(error.message)") }
         if let result, let pv = result["protocolVersion"] as? String { protocolVersion = pv }
-        try await sendNotification("notifications/initialized")
-        initialized = true
+        do {
+            try await sendNotification("notifications/initialized")
+            initialized = true
+        } catch {
+            sessionID = nil
+            protocolVersion = nil
+            throw error
+        }
     }
 
     public func listTools() async throws -> [[String: Any]] {
@@ -158,7 +204,7 @@ public actor MCPClient {
             var params: [String: Any] = [:]
             if let cursor { params["cursor"] = cursor }
             let data = try makeRequestBody(method: "tools/list", id: id, params: params.isEmpty ? nil : params)
-            let (result, error) = try await send(data)
+            let (result, error) = try await send(data, expectedID: id)
             if let error { throw MCPClientError.protocolError("RPC error \(error.code): \(error.message)") }
             if let result {
                 if let tools = result["tools"] as? [[String: Any]] {
@@ -176,7 +222,7 @@ public actor MCPClient {
         guard initialized else { throw MCPClientError.notInitialized }
         let id = nextRequestId()
         let data = try makeRequestBody(method: "tools/call", id: id, params: ["name": name, "arguments": arguments])
-        let (result, error) = try await send(data)
+        let (result, error) = try await send(data, expectedID: id)
         if let error { throw MCPClientError.protocolError("RPC error \(error.code): \(error.message)") }
         guard let result else { throw MCPClientError.protocolError("No result in response") }
         return result
