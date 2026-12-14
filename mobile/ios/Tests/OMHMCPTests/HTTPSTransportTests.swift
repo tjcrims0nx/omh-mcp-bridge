@@ -31,6 +31,18 @@ final class StubURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+/// Controlled URLSession fixture: leave the request in flight and observe
+/// URLSession stopping it when the caller cancels.
+final class PendingURLProtocol: URLProtocol {
+    static var started: XCTestExpectation?
+    static var stopped: XCTestExpectation?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { Self.started?.fulfill() }
+    override func stopLoading() { Self.stopped?.fulfill() }
+}
+
 final class HTTPSTransportTests: XCTestCase {
     private func makeClient(status: Int, headers: [String: String], body: Data) throws -> HTTPSClient {
         let config = URLSessionConfiguration.ephemeral
@@ -83,5 +95,34 @@ final class HTTPSTransportTests: XCTestCase {
         await client.close()
 
         XCTAssertEqual(status, 401)
+    }
+
+    func testInFlightURLSessionCancellationIsClassified() async throws {
+        let started = expectation(description: "URLSession request started")
+        let stopped = expectation(description: "URLSession request stopped")
+        PendingURLProtocol.started = started
+        PendingURLProtocol.stopped = stopped
+        defer {
+            PendingURLProtocol.started = nil
+            PendingURLProtocol.stopped = nil
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PendingURLProtocol.self]
+        config.timeoutIntervalForRequest = 10
+        let transport = try HTTPSClient(
+            endpoint: URL(string: "https://example.com/mcp")!,
+            token: "test-token",
+            configuration: config
+        )
+        let client = MCPClient(transport: transport)
+        let operation = Task { try await client.initialize() }
+        await fulfillment(of: [started], timeout: 5)
+        operation.cancel()
+        do {
+            try await operation.value
+            XCTFail("Cancelled request completed")
+        } catch MCPClientError.cancelled {}
+        await fulfillment(of: [stopped], timeout: 5)
+        await transport.close()
     }
 }
