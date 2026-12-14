@@ -74,6 +74,29 @@ automatic recovery is permitted only when the PID is provably gone (`ESRCH`) and
 the remaining journal verifies. A live process, unreadable lock, or corrupt
 journal must remain fail-closed.
 
+### External checkpoint verification
+
+An independent operator may sign a verified, closed journal snapshot using
+`createAuditCheckpoint(raw, {journalId, privateKey})` from
+`src/audit-journal.mjs`. The Ed25519 receipt binds a stable operator-assigned
+journal identity, record count and terminal hash. The signing key must remain
+outside the journal writer's trust boundary. Retain the newest receipt in a
+separate trusted store and provision the matching public key independently.
+
+Pass `auditCheckpoint: {journalId, publicKey, receipt}` in the trusted options
+to `connectDesktopBridge` (or `checkpoint` to `openAuditJournal`).
+The supplied receipt is verified before the journal accepts writes. The
+journal may contain additional valid records after the signed prefix, but
+the signed prefix must still match. Missing fields, wrong keys, wrong
+journal identity and invalid signatures are rejected.
+
+This is an opt-in verification API, not automatic external receipt storage
+or signing infrastructure. An omitted checkpoint preserves the legacy
+hash-chain-only behavior. Rollback of records after the last independent
+receipt, or substitution of an older valid receipt by an untrusted host,
+is outside the guarantee. The operator must enforce receipt freshness.
+No private signing key belongs in the bridge, renderer or model context.
+
 An `args_digest` is optional. It is a salted SHA-256 correlation value, not a
 MAC and not proof of authenticity. The audit is not a complete record of data
 access; it does not include the requested or returned evidence contents.
