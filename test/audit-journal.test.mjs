@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID,generateKeyPairSync} from 'node:crypto';
-import {openAuditJournal,verifyJournal,createAuditCheckpoint,verifyAuditCheckpoint} from '../src/audit-journal.mjs';
+import {openAuditJournal,verifyJournal,createAuditCheckpoint,verifyAuditCheckpoint,publishAuditCheckpoint,loadAuditCheckpoint} from '../src/audit-journal.mjs';
 function windowsAcl(path,script){
  const root=process.env.SystemRoot||process.env.SYSTEMROOT;
  return execFileSync(join(root,'System32','WindowsPowerShell','v1.0','powershell.exe'),
@@ -215,4 +215,44 @@ test('checkpoint rejects a different valid journal and missing or malformed rece
   await assert.rejects(openAuditJournal(path,{checkpoint:{journalId,publicKey}}),/Invalid audit checkpoint/);
   assert.throws(()=>verifyAuditCheckpoint(raw,{...checkpoint,receipt:{...receipt,signature:'invalid'}}),/Invalid audit checkpoint/);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('operator receipt store advances monotonically and bridge journal reads current receipt',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'omh-receipt-store-'));
+ const writerDir=join(root,'writer'), storeDir=join(root,'operator');
+ const {mkdir}=await import('node:fs/promises');
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const journalId='profile-store', signing={journalId,privateKey};
+ try{
+  await mkdir(writerDir);await mkdir(storeDir);
+  const path=join(writerDir,'audit.jsonl'), receiptPath=join(storeDir,'latest.json');
+  const checkpointStore={path:receiptPath,journalId,publicKey};
+  const event={id:randomUUID(),tool:'omjb_status',phase:'attempted',at:new Date().toISOString()};
+  let j=await openAuditJournal(path);
+  try{await j.append(event);}finally{await j.close();}
+  const oldRaw=await readFile(path,'utf8');
+  await assert.rejects(openAuditJournal(path,{checkpointStore}),{code:'ENOENT'});
+  await assert.rejects(publishAuditCheckpoint(receiptPath,oldRaw,signing),{code:'ENOENT'});
+  const first=await publishAuditCheckpoint(receiptPath,oldRaw,{...signing,initialize:true});
+  assert.equal(first.count,1);
+  await assert.rejects(publishAuditCheckpoint(receiptPath,oldRaw,{...signing,initialize:true}),/already initialized/);
+  j=await openAuditJournal(path,{checkpointStore});
+  try{await j.append({...event,phase:'completed'});}finally{await j.close();}
+  const newRaw=await readFile(path,'utf8');
+  const second=await publishAuditCheckpoint(receiptPath,newRaw,signing);
+  assert.equal(second.count,2);
+  assert.deepEqual(await publishAuditCheckpoint(receiptPath,newRaw,signing),second);
+  await assert.rejects(publishAuditCheckpoint(receiptPath,oldRaw,signing),/rollback/);
+  assert.deepEqual((await loadAuditCheckpoint(receiptPath,checkpointStore)).receipt,second);
+  await writeFile(path,oldRaw);
+  await assert.rejects(openAuditJournal(path,{checkpointStore}),/rollback/);
+  await writeFile(path,newRaw);
+  await writeFile(receiptPath+'.publish.lock','held');
+  await assert.rejects(publishAuditCheckpoint(receiptPath,newRaw,signing),{code:'EEXIST'});
+  await rm(receiptPath+'.publish.lock');
+  await assert.rejects(openAuditJournal(path,{checkpointStore,checkpoint:{journalId,publicKey,receipt:first}}),/Choose one/);
+  await writeFile(receiptPath,JSON.stringify({...second,signature:'0'.repeat(128)}));
+  await assert.rejects(openAuditJournal(path,{checkpointStore}),/signature/);
+  await assert.rejects(publishAuditCheckpoint(receiptPath,newRaw,signing),/signature/);
+ }finally{await rm(root,{recursive:true,force:true});}
 });
