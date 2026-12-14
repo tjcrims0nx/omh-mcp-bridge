@@ -1,7 +1,15 @@
 package omhmcp
 
-import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * HTTPS transport for MCP endpoints, using ONLY Android platform APIs
@@ -13,11 +21,23 @@ import java.net.URI
 class HttpsTransport private constructor(
     private val endpoint: URI,
     private val token: String,
+    private val openConnection: (URI) -> HttpsURLConnection,
 ) : McpSending {
 
     companion object {
 
         private const val TIMEOUT_MS = 30_000
+
+        // Bounded workers keep blocking platform I/O off the calling thread.
+        // Disconnect can itself block on some URLConnection implementations,
+        // so cancellation never waits for it on the caller's thread.
+        private fun pool(name: String) = ThreadPoolExecutor(
+            4, 4, 30L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(32),
+            { runnable -> Thread(runnable, name).apply { isDaemon = true } },
+        ).apply { allowCoreThreadTimeOut(true) }
+
+        private val requests = pool("omh-mcp-https")
+        private val cleanup = pool("omh-mcp-disconnect")
 
         /**
          * Code points in the ECMAScript `WhiteSpace` + `LineTerminator`
@@ -86,9 +106,13 @@ class HttpsTransport private constructor(
                         "or ECMAScript whitespace (see test-vectors/tokens.json)"
                 )
             }
-            return HttpsTransport(uri, token)
+            return HttpsTransport(uri, token) { it.toURL().openConnection() as HttpsURLConnection }
         }
     }
+
+    /** Internal test hook for a dedicated trust store on a real HTTPS connection. */
+    internal fun withConnectionFactory(factory: (URI) -> HttpsURLConnection): HttpsTransport =
+        HttpsTransport(endpoint, token, factory)
 
     /**
      * POSTs [body] to the endpoint. Returns the raw status, body bytes, and
@@ -96,9 +120,42 @@ class HttpsTransport private constructor(
      * NOT followed (parity with the Swift client's NoRedirect delegate).
      */
     override fun send(body: ByteArray, sessionID: String?, protocolVersion: String?): SendResponse {
-        val connection = endpoint.toURL().openConnection() as? HttpURLConnection
-            ?: throw InvalidResponseError("Endpoint did not produce an HttpURLConnection")
+        if (Thread.interrupted()) throw InterruptedException("MCP transport cancelled")
+        val cancelled = AtomicBoolean(false)
+        val active = AtomicReference<HttpsURLConnection?>()
+        val task = FutureTask {
+            if (cancelled.get()) throw InterruptedException("MCP transport cancelled")
+            val connection = openConnection(endpoint)
+            active.set(connection)
+            try {
+                if (cancelled.get()) throw InterruptedException("MCP transport cancelled")
+                exchange(connection, body, sessionID, protocolVersion)
+            } finally {
+                active.compareAndSet(connection, null)
+                connection.disconnect()
+            }
+        }
+        requests.execute(task)
         try {
+            return task.get()
+        } catch (e: InterruptedException) {
+            cancelled.set(true)
+            task.cancel(true)
+            requests.remove(task)
+            active.get()?.let { connection ->
+                try {
+                    cleanup.execute { connection.disconnect() }
+                } catch (_: RejectedExecutionException) {
+                    // The I/O worker still owns cleanup and has network timeouts.
+                }
+            }
+            throw e
+        } catch (e: ExecutionException) {
+            throw (e.cause ?: e)
+        }
+    }
+
+    private fun exchange(connection: HttpsURLConnection, body: ByteArray, sessionID: String?, protocolVersion: String?): SendResponse {
             connection.requestMethod = "POST"
             connection.doOutput = true
             connection.instanceFollowRedirects = false
@@ -120,8 +177,5 @@ class HttpsTransport private constructor(
                 if (name != null) headers[name] = values?.joinToString(", ") ?: ""
             }
             return SendResponse(status, responseBody, headers)
-        } finally {
-            connection.disconnect()
-        }
     }
 }

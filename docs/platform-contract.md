@@ -74,6 +74,48 @@ automatic recovery is permitted only when the PID is provably gone (`ESRCH`) and
 the remaining journal verifies. A live process, unreadable lock, or corrupt
 journal must remain fail-closed.
 
+### External checkpoint verification
+
+An independent operator may sign a verified, closed journal snapshot using
+`createAuditCheckpoint(raw, {journalId, privateKey})` from
+`src/audit-journal.mjs`. The Ed25519 receipt binds a stable operator-assigned
+journal identity, record count and terminal hash. The signing key must remain
+outside the journal writer's trust boundary. Retain the newest receipt in a
+separate trusted store and provision the matching public key independently.
+
+Pass `auditCheckpoint: {journalId, publicKey, receipt}` in the trusted options
+to `connectDesktopBridge` (or `checkpoint` to `openAuditJournal`).
+The supplied receipt is verified before the journal accepts writes. The
+journal may contain additional valid records after the signed prefix, but
+the signed prefix must still match. Missing fields, wrong keys, wrong
+journal identity and invalid signatures are rejected.
+
+The operator can retain the latest receipt in an independently administered
+filesystem store using `publishAuditCheckpoint(path, raw, {journalId, privateKey,
+initialize: true})` for explicit first-time initialization. Thereafter omit
+`initialize`: publication verifies the previous signed prefix, rejects rollback
+or a divergent prefix, and replaces the receipt atomically under an exclusive
+publication lock. A leftover lock requires operator review. The receipt file
+is synced before replacement; directory sync is attempted on POSIX. Windows
+and remote filesystems require a separately verified storage durability policy.
+
+Pass `auditCheckpointStore: {path, journalId, publicKey}` to
+`connectDesktopBridge` (or `checkpointStore` to `openAuditJournal`) to load the
+current receipt on each open, while holding the journal writer lock. Missing,
+malformed or invalid receipts fail closed. Do not pass both a direct receipt and
+a store. The host must have read-only access to the independently controlled
+store, and the signer must use a verified snapshot from a closed journal.
+The library cannot provision those access controls or prove that a mounted
+store is independent. A second file under the writer's own account is not
+independent storage.
+
+This is opt-in. Omitting both checkpoint sources preserves the legacy
+hash-chain-only behavior. Records after the newest independent receipt are
+not protected against truncation; rollback of the receipt store itself is
+outside the guarantee. The operator must enforce trusted-store freshness,
+backup durability, and publication cadence. No private signing key belongs
+in the bridge, renderer or model context.
+
 An `args_digest` is optional. It is a salted SHA-256 correlation value, not a
 MAC and not proof of authenticity. The audit is not a complete record of data
 access; it does not include the requested or returned evidence contents.
@@ -158,18 +200,20 @@ At the client layer:
   clients' custom recovery path. Its `drop-session` case verifies that an SDK
   client using the dropped session fails and a newly initialized SDK client
   succeeds; it is not an automatic-retry test.
-- Recovery applies to request calls, not notifications. Swift's
-  `sendNotification` sends the notification and ignores HTTP status. Kotlin's
-  `sendNotification` checks status but has no session-replay path. No
-  non-2xx notification-response test is currently claimed.
+- Recovery applies to request calls, not notifications. Swift and Kotlin check notification HTTP status without a session-replay path.
+  Swift includes failed-notification handshake tests.
 - Cancellation is platform-specific rather than a uniform transport contract:
   - JS tests a pre-aborted evidence call and an in-flight HTTPS abort observed
     by the server.
-  - Kotlin checks `Thread.interrupted()` at API boundaries; its test covers a
-    pre-call interrupt only, not cancellation of an in-flight
-    `HttpURLConnection`.
-  - Swift checks `Task.checkCancellation()` and maps `CancellationError`, but
-    the Swift suite does not currently exercise Task cancellation.
+  - Kotlin checks interruption at API boundaries and isolates blocking HTTPS I/O
+    in a bounded worker pool. Interrupting the caller cancels its wait and
+    requests connection cleanup without waiting for disconnect. A loopback
+    TLS fixture tests interruption while the server response is pending.
+    Server-observed cancellation and Android device behavior remain unverified.
+  - Swift checks task cancellation and maps cancellation from URLSession.
+    Lifecycle tokens reject responses after close or explicit reinitialization.
+    Tests cover suspended requests and URLSession cancellation via URLProtocol;
+    physical-device and remote-server cancellation acceptance remain outstanding.
 
 ### HTTPS and redirects
 

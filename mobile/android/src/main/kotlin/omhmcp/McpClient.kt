@@ -104,6 +104,7 @@ class McpClient(private val sending: McpSending) {
         checkCancelled()
         val body = rpc.buildNotification(method, params)
         val resp = sending.send(body.toByteArray(Charsets.UTF_8), sessionId, MCP_PROTOCOL_VERSION)
+        checkCancelled()
         checkStatus(resp)
     }
 
@@ -116,6 +117,7 @@ class McpClient(private val sending: McpSending) {
         val (id, body) = rpc.beginRequest(method, params)
         try {
             val resp = sending.send(body.toByteArray(Charsets.UTF_8), sessionId, MCP_PROTOCOL_VERSION)
+            checkCancelled()
             checkStatus(resp)
             captureSessionId(resp)
             if (!routeBody(resp)) {

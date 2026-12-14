@@ -27,6 +27,25 @@ final class ScriptedTransport: MCPSending, @unchecked Sendable {
     }
 }
 
+/// Holds a response at an actual suspension point until the test releases it.
+private actor GatedResponseTransport: MCPSending {
+    let started: XCTestExpectation
+    private var continuation: CheckedContinuation<(Data, Int, [String: String]), Error>?
+    init(started: XCTestExpectation) { self.started = started }
+
+    func post(_ body: Data, sessionID: String?, protocolVersion: String?) async throws -> (Data, Int, [String: String]) {
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            started.fulfill()
+        }
+    }
+
+    func release() {
+        continuation?.resume(returning: (makeJSON(["jsonrpc": "2.0", "id": 1, "result": ["protocolVersion": "2025-06-18"]]), 200, ["mcp-session-id": "late"]))
+        continuation = nil
+    }
+}
+
 func makeJSON(_ obj: [String: Any]) -> Data {
     return try! JSONSerialization.data(withJSONObject: obj)
 }
@@ -158,7 +177,7 @@ final class MCPClientTests: XCTestCase {
         ))
         transport.responses.append(MockResponse(body: Data("{}".utf8), status: 200, headers: [:]))
         transport.responses.append(MockResponse(
-            body: makeJSON(["jsonrpc": "2.0", "id": 3, "result": ["tools": [["name": "tool-after-retry", "description": "ok"]]]]),
+            body: makeJSON(["jsonrpc": "2.0", "id": 2, "result": ["tools": [["name": "tool-after-retry", "description": "ok"]]]]),
             status: 200, headers: [:]
         ))
 
@@ -191,4 +210,118 @@ final class MCPClientTests: XCTestCase {
             else { XCTFail("Wrong error: \(e)") }
         }
     }
+
+    func testMismatchedAndMalformedResponseIDsRejected() async throws {
+        for id: Any in [999, "1", true, NSNull(), 1.5] {
+            let transport = ScriptedTransport()
+            transport.responses = [MockResponse(
+                body: makeJSON(["jsonrpc": "2.0", "id": id, "result": ["protocolVersion": "2025-06-18"]]),
+                status: 200, headers: ["mcp-session-id": "untrusted"])]
+            let client = MCPClient(transport: transport)
+            do {
+                try await client.initialize()
+                XCTFail("Accepted invalid response ID")
+            } catch MCPClientError.protocolError(_) {}
+            XCTAssertEqual(transport.sentBodies.count, 1)
+        }
+    }
+
+    func testSSESelectsCorrelatedResponseRatherThanLastPayload() async throws {
+        let transport = ScriptedTransport()
+        let good = String(data: makeJSON(["jsonrpc": "2.0", "id": 2, "result": ["tools": [["name": "expected"]]]]), encoding: .utf8)!
+        let other = String(data: makeJSON(["jsonrpc": "2.0", "id": 99, "result": ["tools": [["name": "unrelated"]]]]), encoding: .utf8)!
+        transport.responses = [
+            MockResponse(body: makeJSON(["jsonrpc": "2.0", "id": 1, "result": ["protocolVersion": "2025-06-18"]]), status: 200, headers: [:]),
+            MockResponse(body: Data(), status: 202, headers: [:]),
+            MockResponse(body: Data("data: \(good)\n\ndata: \(other)\n\n".utf8), status: 200, headers: ["content-type": "text/event-stream"])
+        ]
+        let client = MCPClient(transport: transport)
+        try await client.initialize()
+        let tools = try await client.listTools()
+        XCTAssertEqual(tools.first?["name"] as? String, "expected")
+    }
+
+    func testSSEDuplicateAndMissingCorrelationRejected() async throws {
+        for ids in [[2, 2], [98, 99]] {
+            let transport = ScriptedTransport()
+            let stream = ids.map { id in
+                let json = String(data: makeJSON(["jsonrpc": "2.0", "id": id, "result": ["tools": []]]), encoding: .utf8)!
+                return "data: \(json)\n\n"
+            }.joined()
+            transport.responses = [
+                MockResponse(body: makeJSON(["jsonrpc": "2.0", "id": 1, "result": ["protocolVersion": "2025-06-18"]]), status: 200, headers: [:]),
+                MockResponse(body: Data(), status: 202, headers: [:]),
+                MockResponse(body: Data(stream.utf8), status: 200, headers: ["content-type": "text/event-stream"])
+            ]
+            let client = MCPClient(transport: transport)
+            try await client.initialize()
+            do {
+                _ = try await client.listTools()
+                XCTFail("Expected correlation failure")
+            } catch MCPClientError.protocolError(_) {}
+        }
+    }
+
+    func testFailedInitializationNotificationLeavesClientUninitialized() async throws {
+        for status in [401, 403, 404, 500] {
+            let transport = ScriptedTransport()
+            transport.responses = [
+                MockResponse(body: makeJSON(["jsonrpc": "2.0", "id": 1, "result": ["protocolVersion": "2025-06-18"]]), status: 200, headers: ["mcp-session-id": "initial"]),
+                MockResponse(body: Data(), status: status, headers: [:])
+            ]
+            let client = MCPClient(transport: transport)
+            do {
+                try await client.initialize()
+                XCTFail("Accepted failed initialization notification")
+            } catch MCPClientError.transportError(let error) {
+                guard let transportError = error as? MCPTransportError else {
+                    XCTFail("Unexpected underlying error")
+                    continue
+                }
+                switch transportError {
+                case .authRequired: XCTAssertTrue(status == 401 || status == 403)
+                case .httpStatus(let actual): XCTAssertEqual(actual, status)
+                default: XCTFail("Unexpected error: \(transportError)")
+                }
+            }
+            do {
+                _ = try await client.listTools()
+                XCTFail("Client must remain uninitialized")
+            } catch MCPClientError.notInitialized {}
+            XCTAssertEqual(transport.sentBodies.count, 2)
+        }
+    }
+
+    func testCloseDuringInitializeRejectsLateResponse() async throws {
+        let started = expectation(description: "initialize suspended")
+        let transport = GatedResponseTransport(started: started)
+        let client = MCPClient(transport: transport)
+        let operation = Task { try await client.initialize() }
+        await fulfillment(of: [started], timeout: 5)
+        await client.close()
+        await transport.release()
+        do {
+            try await operation.value
+            XCTFail("Closed client accepted a late response")
+        } catch MCPClientError.cancelled {}
+        do {
+            _ = try await client.listTools()
+            XCTFail("Closed client became initialized")
+        } catch MCPClientError.notInitialized {}
+    }
+
+    func testCancelledTaskRejectsLateResponse() async throws {
+        let started = expectation(description: "request suspended")
+        let transport = GatedResponseTransport(started: started)
+        let client = MCPClient(transport: transport)
+        let operation = Task { try await client.initialize() }
+        await fulfillment(of: [started], timeout: 5)
+        operation.cancel()
+        await transport.release()
+        do {
+            try await operation.value
+            XCTFail("Cancelled client accepted a response")
+        } catch MCPClientError.cancelled {}
+    }
+
 }
