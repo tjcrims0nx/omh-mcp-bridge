@@ -75,6 +75,12 @@ public actor MCPClient {
     private var sessionID: String?
     private var protocolVersion: String?
     private var initialized: Bool = false
+    private var lifecycle = UUID()
+
+    private func requireCurrent(_ generation: UUID) throws {
+        guard lifecycle == generation else { throw MCPClientError.cancelled }
+        try Task.checkCancellation()
+    }
     private var clientName: String = "omh-mcp-ios"
     private var clientVersion: String = "0.1.0"
 
@@ -115,11 +121,13 @@ public actor MCPClient {
     /// the initialize request itself and for the single retry so recovery can
     /// never recurse.
     private func send(_ data: Data, expectedID: Int, allowSessionRecovery: Bool = true) async throws -> (result: [String: Any]?, error: (code: Int, message: String)?) {
+        let generation = lifecycle
         do {
-            try Task.checkCancellation()
+            try requireCurrent(generation)
             let requestSessionID = sessionID
             let (body, status, headers) = try await transport.post(data, sessionID: requestSessionID, protocolVersion: protocolVersion)
-            try Task.checkCancellation()
+            try requireCurrent(generation)
+            guard sessionID == requestSessionID else { throw MCPClientError.cancelled }
             if status == 401 || status == 403 { throw MCPClientError.transportError(MCPTransportError.authRequired) }
             if status == 404 && requestSessionID != nil {
                 guard allowSessionRecovery else {
@@ -128,7 +136,8 @@ public actor MCPClient {
                 sessionID = nil
                 protocolVersion = nil
                 initialized = false
-                try await initialize(clientName: clientName, clientVersion: clientVersion)
+                try await initializeSession(generation: generation, clientName: clientName, clientVersion: clientVersion)
+                try requireCurrent(generation)
                 return try await send(data, expectedID: expectedID, allowSessionRecovery: false)
             }
             guard (200..<300).contains(status) else {
@@ -141,17 +150,21 @@ public actor MCPClient {
             throw e
         } catch is CancellationError {
             throw MCPClientError.cancelled
+        } catch let error as URLError where error.code == .cancelled {
+            throw MCPClientError.cancelled
         } catch {
+            if Task.isCancelled || lifecycle != generation { throw MCPClientError.cancelled }
             throw MCPClientError.transportError(error)
         }
     }
 
     private func sendNotification(_ method: String) async throws {
+        let generation = lifecycle
         do {
-            try Task.checkCancellation()
+            try requireCurrent(generation)
             let body = try makeRequestBody(method: method)
             let (_, status, _) = try await transport.post(body, sessionID: sessionID, protocolVersion: protocolVersion)
-            try Task.checkCancellation()
+            try requireCurrent(generation)
             if status == 401 || status == 403 { throw MCPClientError.transportError(MCPTransportError.authRequired) }
             guard (200..<300).contains(status) else {
                 throw MCPClientError.transportError(MCPTransportError.httpStatus(status))
@@ -160,7 +173,10 @@ public actor MCPClient {
             throw error
         } catch is CancellationError {
             throw MCPClientError.cancelled
+        } catch let error as URLError where error.code == .cancelled {
+            throw MCPClientError.cancelled
         } catch {
+            if Task.isCancelled || lifecycle != generation { throw MCPClientError.cancelled }
             throw MCPClientError.transportError(error)
         }
     }
@@ -168,6 +184,12 @@ public actor MCPClient {
     // MARK: Public API
 
     public func initialize(clientName: String = "omh-mcp-ios", clientVersion: String = "0.1.0") async throws {
+        lifecycle = UUID()
+        try await initializeSession(generation: lifecycle, clientName: clientName, clientVersion: clientVersion)
+    }
+
+    private func initializeSession(generation: UUID, clientName: String, clientVersion: String) async throws {
+        try requireCurrent(generation)
         initialized = false
         sessionID = nil
         protocolVersion = nil
@@ -183,14 +205,18 @@ public actor MCPClient {
         // initialize must not enter the 404 recovery path: if a stale session
         // causes a failure here, recursing would loop forever.
         let (result, error) = try await send(data, expectedID: id, allowSessionRecovery: false)
+        try requireCurrent(generation)
         if let error { throw MCPClientError.protocolError("RPC error \(error.code): \(error.message)") }
         if let result, let pv = result["protocolVersion"] as? String { protocolVersion = pv }
         do {
             try await sendNotification("notifications/initialized")
+            try requireCurrent(generation)
             initialized = true
         } catch {
-            sessionID = nil
-            protocolVersion = nil
+            if lifecycle == generation {
+                sessionID = nil
+                protocolVersion = nil
+            }
             throw error
         }
     }
@@ -229,7 +255,9 @@ public actor MCPClient {
     }
 
     public func close() {
+        lifecycle = UUID()
         initialized = false
+        protocolVersion = nil
         sessionID = nil
     }
 }
