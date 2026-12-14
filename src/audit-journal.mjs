@@ -2,7 +2,7 @@ import { open, realpath, unlink, readFile, lstat } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { constants } from 'node:fs';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, sign, verify, KeyObject } from 'node:crypto';
 import { isAbsolute, dirname, basename, join } from 'node:path';
 const phases=new Set(['attempted','permitted','denied','transport_error','tool_error','completed','cancelled']);
 const tools=new Set(['unknown','omjb_status','omjb_list_runs','omjb_run_summary','omjb_pending_reviews','omjb_compare_runs']);
@@ -25,8 +25,10 @@ function canonical(value){
     return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
   return JSON.stringify(value);
 }
-export function verifyJournal(raw){
+export function verifyJournal(raw, expected){
   let previous=genesis, count=0;
+  if(expected && (!Number.isSafeInteger(expected.count)||expected.count<0||typeof expected.previous!=='string'||!/^[0-9a-f]{64}$/.test(expected.previous))) throw new Error('Invalid audit checkpoint');
+  if(expected?.count===0 && expected.previous!==genesis) throw new Error('Audit checkpoint mismatch');
   if(raw && !raw.endsWith('\n')) throw new Error('Incomplete audit journal');
   for(const line of raw.split('\n').slice(0,-1)){
     const r=JSON.parse(line);
@@ -34,8 +36,32 @@ export function verifyJournal(raw){
     const hash=digest(JSON.stringify(body));
     if(line!==JSON.stringify({...body,hash})) throw new Error('Audit integrity failure');
     previous=hash;
+    if(expected?.count===count && expected.previous!==previous) throw new Error('Audit checkpoint mismatch');
   }
+  if(expected && count<expected.count) throw new Error('Audit checkpoint rollback');
   return {count,previous};
+}
+
+// The signer and latest receipt must be independently controlled and retained.
+// Neither the private key nor the receipt is written beside the journal here.
+function checkpointBody(journalId, state){
+  if(typeof journalId!=='string'||!/^[A-Za-z0-9._:-]{1,128}$/.test(journalId)||!Number.isSafeInteger(state?.count)||state.count<0||typeof state.previous!=='string'||!/^[0-9a-f]{64}$/.test(state.previous)) throw new Error('Invalid audit checkpoint');
+  return {version:1,journalId,count:state.count,previous:state.previous};
+}
+function checkpointKey(key,type){
+  if(!(key instanceof KeyObject)||key.type!==type||key.asymmetricKeyType!=='ed25519') throw new Error('Ed25519 audit checkpoint key required');
+  return key;
+}
+export function createAuditCheckpoint(raw,{journalId,privateKey}){
+  const body=checkpointBody(journalId,verifyJournal(raw));
+  const signature=sign(null,Buffer.from(JSON.stringify(body)),checkpointKey(privateKey,'private')).toString('hex');
+  return Object.freeze({...body,signature});
+}
+export function verifyAuditCheckpoint(raw,{journalId,publicKey,receipt}={}){
+  if(!receipt||receipt.version!==1||receipt.journalId!==journalId||typeof receipt.signature!=='string'||!/^[0-9a-f]{128}$/.test(receipt.signature)) throw new Error('Invalid audit checkpoint');
+  const body=checkpointBody(journalId,receipt);
+  if(!verify(null,Buffer.from(JSON.stringify(body)),checkpointKey(publicKey,'public'),Buffer.from(receipt.signature,'hex'))) throw new Error('Invalid audit checkpoint signature');
+  return verifyJournal(raw,body);
 }
 // Windows Node mode bits do not represent NTFS ACLs. Create an empty file
 // exclusively, restrict its ACL before writing any contents, and verify
@@ -128,8 +154,10 @@ async function openPrivateFile(path,flags){
   }catch(e){if(file)await file.close();throw e;}
 }
 
-// Single trusted writer, private operator-owned directory. No external checkpoint yet.
-export async function openAuditJournal(path){
+// Single trusted writer, private operator-owned directory. A supplied external
+// checkpoint is mandatory to verify before opening for append; omitted means
+// legacy prefix-only verification, not rollback protection.
+export async function openAuditJournal(path,{checkpoint}={}){
   if(!isAbsolute(path)) throw new Error('Absolute audit path required');
   path=join(await realpath(dirname(path)),basename(path));
   const lockPath=path+'.writer.lock';
@@ -160,7 +188,8 @@ export async function openAuditJournal(path){
     }finally{await sf.close();}
     if(!/^[0-9a-f]{64}$/.test(salt)) throw new Error('Invalid audit salt');
     ({file}=await openPrivateFile(path,constants.O_RDWR|constants.O_APPEND));
-    state=verifyJournal(await file.readFile('utf8'));
+    const raw=await file.readFile('utf8');
+    state=checkpoint===undefined?verifyJournal(raw):verifyAuditCheckpoint(raw,checkpoint);
   } catch(e){try{if(file) await file.close();}finally{await release();}throw e;}
   let queue=Promise.resolve(), closed=false, failed=false;
   return Object.freeze({
