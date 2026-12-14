@@ -1,7 +1,7 @@
 name: Independent audit receipt permissions
 on:
   push:
-    branches: [test/linux-independent-receipt-permissions, test/combined-bridge-final-verification]
+    branches: [test/linux-independent-receipt-permissions, test/combined-bridge-final-verification, test/linux-audit-operator-preflight]
   workflow_dispatch:
 permissions:
   contents: read

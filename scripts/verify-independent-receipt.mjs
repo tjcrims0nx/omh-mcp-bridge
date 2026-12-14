@@ -55,6 +55,14 @@ async function operator() {
     const { privateKey, publicKey } = generateKeyPairSync('ed25519');
     await writeFile(publicPath(dir), publicKey.export({type:'spki',format:'pem'}), {mode:0o644});
     const receiptBytes = () => readFile(receipt(dir));
+    const preflight = (status, trust = publicPath(dir)) => {
+      const result = spawnSync('sudo', ['-n','-u','nobody','--',process.execPath,
+        join(dir,'scripts','audit-operator-preflight.mjs'), audit(dir), receipt(dir), trust, journalId, String(signerUid)],
+        {encoding:'utf8', timeout:20000});
+      assert.equal(result.status,status);
+      assert.match(result.stdout+result.stderr,status===0 ? /^PASS: Linux writer read-only receipt and trusted public key; nonempty signed checkpoint verified\n$/ : /^Audit deployment preflight failed at (paths|ownership-and-access|verify)\n$/);
+    };
+    await copyFile(fileURLToPath(new URL('./audit-operator-preflight.mjs',import.meta.url)), join(dir,'scripts','audit-operator-preflight.mjs'));
     const phase = action => {
       const result = spawnSync('sudo', ['-n','-u','nobody','--','env',
         'OMH_FIXTURE_WRITER_UID='+writerUid,'OMH_FIXTURE_SIGNER_UID='+signerUid,
@@ -77,10 +85,18 @@ async function operator() {
     phase('seed');
     const first = snapshot();
     phase('missing');
+    preflight(1);
     assert.equal(snapshot(), first);
     stage = 'publish-and-enforce';
     const one = await publish(first, true);
     const oneBytes = await receiptBytes();
+    preflight(0);
+    const wrong = join(dir,'wrong.pem');
+    await writeFile(wrong, generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'}), {mode:0o644});
+    preflight(1, wrong);
+    await chmod(receipt(dir),0o666);
+    preflight(1);
+    await chmod(receipt(dir),0o644);
     phase('guard');
     assert.deepEqual(await receiptBytes(), oneBytes);
     const second = snapshot();
@@ -89,10 +105,12 @@ async function operator() {
     const two = await publish(second);
     assert.equal(two.count, 2);
     await assert.rejects(publish(first), /rollback/);
+    preflight(0);
     const twoBytes = await receiptBytes();
     phase('guard');
     assert.deepEqual(await receiptBytes(), twoBytes);
     assert.equal(verifyAuditCheckpoint(snapshot(), { journalId, publicKey, receipt:two }).count, 3);
+    console.log('PASS: operator preflight accepted valid and rotated receipts and rejected missing, wrong-key and writable receipts');
     console.log('PASS: separate Linux signer and writer, receipt read only, valid rotation and rollback refusal; writer output empty');
   } catch {
     console.error('Independent receipt fixture failed at '+stage);
