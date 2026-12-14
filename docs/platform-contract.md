@@ -205,9 +205,11 @@ At the client layer:
 - Cancellation is platform-specific rather than a uniform transport contract:
   - JS tests a pre-aborted evidence call and an in-flight HTTPS abort observed
     by the server.
-  - Kotlin checks `Thread.interrupted()` at API boundaries; its test covers a
-    pre-call interrupt only, not cancellation of an in-flight
-    `HttpURLConnection`.
+  - Kotlin checks interruption at API boundaries and isolates blocking HTTPS I/O
+    in a bounded worker pool. Interrupting the caller cancels its wait and
+    requests connection cleanup without waiting for disconnect. A loopback
+    TLS fixture tests interruption while the server response is pending.
+    Server-observed cancellation and Android device behavior remain unverified.
   - Swift checks task cancellation and maps cancellation from URLSession.
     Lifecycle tokens reject responses after close or explicit reinitialization.
     Tests cover suspended requests and URLSession cancellation via URLProtocol;
