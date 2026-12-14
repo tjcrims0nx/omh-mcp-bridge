@@ -74,6 +74,50 @@ automatic recovery is permitted only when the PID is provably gone (`ESRCH`) and
 the remaining journal verifies. A live process, unreadable lock, or corrupt
 journal must remain fail-closed.
 
+### External checkpoint verification
+
+An independent operator may sign a verified, closed journal snapshot using
+`createAuditCheckpoint(raw, {journalId, privateKey})` from
+`src/audit-journal.mjs`. The Ed25519 receipt binds a stable operator-assigned
+journal identity, record count and terminal hash. The signing key must remain
+outside the journal writer's trust boundary. Retain the newest receipt in a
+separate trusted store and provision the matching public key independently.
+
+Pass `auditCheckpoint: {journalId, publicKey, receipt}` in the trusted options
+to `connectDesktopBridge` (or `checkpoint` to `openAuditJournal`).
+The supplied receipt is verified before the journal accepts writes. The
+journal may contain additional valid records after the signed prefix, but
+the signed prefix must still match. Missing fields, wrong keys, wrong
+journal identity and invalid signatures are rejected.
+
+The operator can retain the latest receipt in an independently administered
+filesystem store using `publishAuditCheckpoint(path, raw, {journalId, privateKey,
+initialize: true})` for explicit first-time initialization. Thereafter omit
+`initialize`: publication verifies the previous signed prefix, rejects rollback
+or a divergent prefix, and replaces the receipt atomically under an exclusive
+publication lock. A leftover lock requires operator review. The receipt file
+is synced before replacement. POSIX publication must sync the directory even
+when retrying the same checkpoint. If the first initialization reports a sync
+error after replacing the receipt, retry normally without `initialize`. Windows
+and remote filesystems require a separately verified storage durability policy.
+
+Pass `auditCheckpointStore: {path, journalId, publicKey}` to
+`connectDesktopBridge` (or `checkpointStore` to `openAuditJournal`) to load the
+current receipt on each open, while holding the journal writer lock. Missing,
+malformed or invalid receipts fail closed. Do not pass both a direct receipt and
+a store. The host must have read-only access to the independently controlled
+store, and the signer must use a verified snapshot from a closed journal.
+The library cannot provision those access controls or prove that a mounted
+store is independent. A second file under the writer's own account is not
+independent storage.
+
+This is opt-in. Omitting both checkpoint sources preserves the legacy
+hash-chain-only behavior. Records after the newest independent receipt are
+not protected against truncation; rollback of the receipt store itself is
+outside the guarantee. The operator must enforce trusted-store freshness,
+backup durability, and publication cadence. No private signing key belongs
+in the bridge, renderer or model context.
+
 An `args_digest` is optional. It is a salted SHA-256 correlation value, not a
 MAC and not proof of authenticity. The audit is not a complete record of data
 access; it does not include the requested or returned evidence contents.

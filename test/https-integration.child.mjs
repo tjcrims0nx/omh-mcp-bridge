@@ -297,6 +297,53 @@ try {
   }
 }
 
+// Certificate lifecycle fixtures use the same trusted CA and loopback
+// destination. Require the exact TLS rejection reason, not any failure.
+for (const [fixture, name, expected] of [
+  ['mismatch', 'hostname-mismatch-rejected', 'ERR_TLS_CERT_ALTNAME_INVALID'],
+  ['expired', 'expired-cert-rejected', 'CERT_HAS_EXPIRED'],
+  ['renewed', 'renewed-cert-accepted', null]
+]) {
+  let local;
+  let requests = 0;
+  try {
+    local = https.createServer({
+      key: readFileSync(`${tmpdir}/${fixture}.key`),
+      cert: readFileSync(`${tmpdir}/${fixture}.crt`)
+    }, (req, res) => {
+      requests++;
+      res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' });
+      res.end('{"ok":true}');
+    });
+    await new Promise((resolve, reject) => {
+      local.once('error', reject);
+      local.listen(0, '127.0.0.1', resolve);
+    });
+    const endpoint = `https://127.0.0.1:${local.address().port}/mcp`;
+    let accepted = false;
+    let code = null;
+    try {
+      const response = await createPinnedFetch(endpoint)(endpoint, {
+        method: 'POST', signal: AbortSignal.timeout(5000)
+      });
+      accepted = response.status === 200 && (await response.json()).ok === true;
+    } catch (e) {
+      code = e.cause?.code || e.code || null;
+    }
+    const pass = expected === null
+      ? accepted && requests === 1
+      : !accepted && code === expected && requests === 0;
+    report(name, pass, `accepted=${accepted}, code=${code}, requests=${requests}`);
+  } catch (e) {
+    report(name, false, e.message?.slice(0, 80));
+  } finally {
+    if (local?.listening) {
+      local.closeAllConnections();
+      await new Promise(resolve => local.close(resolve));
+    }
+  }
+}
+
 // ── Cleanup + summary ──
 for (const [, s] of sessions) {
   await s.transport.close().catch(() => {});
