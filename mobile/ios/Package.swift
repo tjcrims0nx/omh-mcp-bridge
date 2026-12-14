@@ -6,6 +6,6 @@ let package = Package(
     products: [.library(name: "OMHMCP", targets: ["OMHMCP"])],
     targets: [
         .target(name: "OMHMCP"),
-        .testTarget(name: "OMHMCPTests", dependencies: ["OMHMCP"])
+        .testTarget(name: "OMHMCPTests", dependencies: ["OMHMCP"], resources: [.copy("Resources/tokens.json")])
     ]
 )

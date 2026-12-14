@@ -31,22 +31,22 @@ function createCA(commonName) {
 }
 
 // Server certificate signed by the given CA, valid for 127.0.0.1 and localhost.
-function issueLeaf(ca, caKeys, serial) {
+function issueLeaf(ca, caKeys, serial, { hostname = 'localhost', ip = '127.0.0.1', expired = false } = {}) {
   const keys = pki.rsa.generateKeyPair({ bits: 2048 });
   const leaf = pki.createCertificate();
   leaf.publicKey = keys.publicKey;
   leaf.serialNumber = serial;
-  leaf.validity.notBefore = new Date(Date.now() - 86400000);
-  leaf.validity.notAfter = new Date(Date.now() + 86400000);
-  leaf.setSubject([{ name: 'commonName', value: 'localhost' }]);
+  leaf.validity.notBefore = new Date(Date.now() - 86400000 * 3);
+  leaf.validity.notAfter = new Date(Date.now() + (expired ? -86400000 : 86400000));
+  leaf.setSubject([{ name: 'commonName', value: hostname }]);
   leaf.setIssuer(ca.subject.attributes);
   leaf.setExtensions([
     { name: 'basicConstraints', cA: false },
     { name: 'keyUsage', digitalSignature: true, keyEncipherment: true },
     { name: 'extKeyUsage', serverAuth: true },
     { name: 'subjectAltName', altNames: [
-      { type: 2, value: 'localhost' },
-      { type: 7, ip: '127.0.0.1' }
+      { type: 2, value: hostname },
+      { type: 7, ip }
     ] }
   ]);
   leaf.sign(caKeys.privateKey, forge.md.sha256.create());
@@ -66,7 +66,11 @@ function generateCerts() {
   const rogue = createCA('OMH Rogue Test CA');
   const rogueLeaf = issueLeaf(rogue.ca, rogue.keys, '03');
 
+  const mismatch = issueLeaf(trusted.ca, trusted.keys, '04', { hostname: 'fixture.invalid', ip: '192.0.2.1' });
+  const expired = issueLeaf(trusted.ca, trusted.keys, '05', { expired: true });
+  const renewed = issueLeaf(trusted.ca, trusted.keys, '06');
   return {
+    mismatch, expired, renewed,
     caPem: pki.certificateToPem(trusted.ca),
     keyPem: leaf.keyPem,
     certPem: leaf.certPem,
@@ -78,12 +82,17 @@ function generateCerts() {
 test('real-TLS HTTPS integration with SDK server, auth, cancel, redirect, session expiry', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'omh-https-'));
   try {
-    const { caPem, keyPem, certPem, rogueKeyPem, rogueCertPem } = generateCerts();
+    const { caPem, keyPem, certPem, rogueKeyPem, rogueCertPem, mismatch, expired, renewed } = generateCerts();
     await writeFile(join(dir, 'ca.pem'), caPem);
     await writeFile(join(dir, 'server.key'), keyPem);
     await writeFile(join(dir, 'server.crt'), certPem);
     await writeFile(join(dir, 'rogue.key'), rogueKeyPem);
     await writeFile(join(dir, 'rogue.crt'), rogueCertPem);
+
+    for (const [name, fixture] of Object.entries({ mismatch, expired, renewed })) {
+      await writeFile(join(dir, `${name}.key`), fixture.keyPem);
+      await writeFile(join(dir, `${name}.crt`), fixture.certPem);
+    }
 
     // Trust the generated CA through NODE_EXTRA_CA_CERTS and leave certificate
     // verification enabled. Explicitly drop any ambient NODE_TLS_REJECT_UNAUTHORIZED
@@ -112,7 +121,13 @@ test('real-TLS HTTPS integration with SDK server, auth, cancel, redirect, sessio
     console.log('[summary]', JSON.stringify(summary, null, 2));
 
     assert.ok(summary.allPass, `some cases failed: ${summary.results.filter(r => !r.pass).map(r => r.name).join(', ')}`);
-    assert.ok(summary.total >= 7, `expected >=7 cases, got ${summary.total}`);
+    assert.ok(summary.total >= 10, `expected >=10 cases, got ${summary.total}`);
+    for (const [name, code] of [['hostname-mismatch-rejected', 'ERR_TLS_CERT_ALTNAME_INVALID'], ['expired-cert-rejected', 'CERT_HAS_EXPIRED']]) {
+      const result = summary.results.find(r => r.name === name);
+      assert.ok(result?.pass, `${name} must pass`);
+      assert.ok(result.detail.includes(code), `${name} must report ${code}`);
+    }
+    assert.ok(summary.results.find(r => r.name === 'renewed-cert-accepted')?.pass);
 
     const abortCase = summary.results.find(r => r.name === 'abort-slow');
     assert.ok(abortCase?.pass, 'abort-slow must verify client timing and server cancellation');
