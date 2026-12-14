@@ -27,6 +27,25 @@ final class ScriptedTransport: MCPSending, @unchecked Sendable {
     }
 }
 
+/// Holds a response at an actual suspension point until the test releases it.
+private actor GatedResponseTransport: MCPSending {
+    let started: XCTestExpectation
+    private var continuation: CheckedContinuation<(Data, Int, [String: String]), Error>?
+    init(started: XCTestExpectation) { self.started = started }
+
+    func post(_ body: Data, sessionID: String?, protocolVersion: String?) async throws -> (Data, Int, [String: String]) {
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            started.fulfill()
+        }
+    }
+
+    func release() {
+        continuation?.resume(returning: (makeJSON(["jsonrpc": "2.0", "id": 1, "result": ["protocolVersion": "2025-06-18"]]), 200, ["mcp-session-id": "late"]))
+        continuation = nil
+    }
+}
+
 func makeJSON(_ obj: [String: Any]) -> Data {
     return try! JSONSerialization.data(withJSONObject: obj)
 }
@@ -271,6 +290,38 @@ final class MCPClientTests: XCTestCase {
             } catch MCPClientError.notInitialized {}
             XCTAssertEqual(transport.sentBodies.count, 2)
         }
+    }
+
+    func testCloseDuringInitializeRejectsLateResponse() async throws {
+        let started = expectation(description: "initialize suspended")
+        let transport = GatedResponseTransport(started: started)
+        let client = MCPClient(transport: transport)
+        let operation = Task { try await client.initialize() }
+        await fulfillment(of: [started], timeout: 5)
+        await client.close()
+        await transport.release()
+        do {
+            try await operation.value
+            XCTFail("Closed client accepted a late response")
+        } catch MCPClientError.cancelled {}
+        do {
+            _ = try await client.listTools()
+            XCTFail("Closed client became initialized")
+        } catch MCPClientError.notInitialized {}
+    }
+
+    func testCancelledTaskRejectsLateResponse() async throws {
+        let started = expectation(description: "request suspended")
+        let transport = GatedResponseTransport(started: started)
+        let client = MCPClient(transport: transport)
+        let operation = Task { try await client.initialize() }
+        await fulfillment(of: [started], timeout: 5)
+        operation.cancel()
+        await transport.release()
+        do {
+            try await operation.value
+            XCTFail("Cancelled client accepted a response")
+        } catch MCPClientError.cancelled {}
     }
 
 }
