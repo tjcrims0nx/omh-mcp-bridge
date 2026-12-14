@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:label="OMH bridge emulator fixture"
+        android:networkSecurityConfig="@xml/fixture_network_security" />
+</manifest>

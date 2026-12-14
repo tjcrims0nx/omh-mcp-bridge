@@ -23,6 +23,27 @@ jobs:
       - name: Execute package tests on iOS
         working-directory: mobile/ios
         run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          cat > omh-fixture-extensions.cnf <<'EOF'
+          basicConstraints=critical,CA:FALSE
+          keyUsage=critical,digitalSignature,keyEncipherment
+          extendedKeyUsage=serverAuth
+          subjectAltName=IP:127.0.0.1
+          EOF
+          openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
+            -subj /CN=OMH-ephemeral-simulator-CA -keyout omh-ca.key -out omh-ca.crt
+          openssl req -new -newkey rsa:2048 -sha256 -nodes -subj /CN=127.0.0.1 \
+            -keyout omh-leaf.key -out omh-leaf.csr
+          openssl x509 -req -in omh-leaf.csr -CA omh-ca.crt -CAkey omh-ca.key \
+            -CAcreateserial -days 1 -sha256 -extfile omh-fixture-extensions.cnf -out omh-leaf.crt
+          xcrun simctl keychain "$SIMULATOR_UDID" add-root-cert "$RUNNER_TEMP/omh-ca.crt"
+          python3 "$GITHUB_WORKSPACE/mobile/ios/loopback-tls-fixture.py" "$RUNNER_TEMP/omh-leaf.crt" "$RUNNER_TEMP/omh-leaf.key" &
+          fixture=$!
+          trap 'kill "$fixture" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 8 --retry-connrefused --cacert "$RUNNER_TEMP/omh-ca.crt" \
+            -H "Authorization: Bearer instrumentation-fixture" -d "{}" https://127.0.0.1:18443/check >/dev/null
+          cd "$GITHUB_WORKSPACE/mobile/ios"
           xcodebuild -scheme OMHMCP -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/omh-ios.xcresult" CODE_SIGNING_ALLOWED=NO test
       - name: Upload simulator test evidence
         if: always()
