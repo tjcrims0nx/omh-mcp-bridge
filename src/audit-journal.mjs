@@ -90,6 +90,12 @@ export async function loadAuditCheckpoint(path,{journalId,publicKey}){
   const receipt=await readReceipt(await receiptTarget(path));
   return {journalId,publicKey,receipt};
 }
+// Windows requires independent storage durability/backup policy.
+async function syncReceiptDirectory(path){
+  if(process.platform==='win32')return;
+  const dir=await open(dirname(path),'r');
+  try{await dir.sync();}finally{await dir.close();}
+}
 // Called by the independent signing operator, not the bridge or renderer.
 // Initialization is explicit. All later publications must extend the retained
 // signed prefix. A leftover publication lock requires operator recovery.
@@ -109,7 +115,11 @@ export async function publishAuditCheckpoint(path,raw,{journalId,privateKey,init
       verifyAuditCheckpoint(raw,{journalId,publicKey,receipt:previous});
     }
     const receipt=createAuditCheckpoint(raw,{journalId,privateKey});
-    if(previous?.count===receipt.count)return Object.freeze(previous);
+    if(previous?.count===receipt.count){
+      // A previous rename may be visible even though its directory sync failed.
+      await syncReceiptDirectory(path);
+      return Object.freeze(previous);
+    }
     temp=path+'.'+randomBytes(16).toString('hex')+'.tmp';
     output=await open(temp,'wx',0o600);
     await output.writeFile(JSON.stringify(receipt)+'\n','utf8');
@@ -118,12 +128,7 @@ export async function publishAuditCheckpoint(path,raw,{journalId,privateKey,init
     output=undefined;
     await rename(temp,path);
     temp=undefined;
-    // POSIX directory sync makes the rename durable on supported filesystems.
-    // Windows requires independent storage durability/backup policy.
-    if(process.platform!=='win32'){
-      const dir=await open(dirname(path),'r');
-      try{await dir.sync();}finally{await dir.close();}
-    }
+    await syncReceiptDirectory(path);
     return receipt;
   }finally{
     try{if(output)await output.close();if(temp)await unlink(temp);}

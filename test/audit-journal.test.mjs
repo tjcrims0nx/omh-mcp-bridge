@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile,rm,chmod,stat} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,rm,chmod,stat,open} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -254,5 +254,48 @@ test('operator receipt store advances monotonically and bridge journal reads cur
   await writeFile(receiptPath,JSON.stringify({...second,signature:'0'.repeat(128)}));
   await assert.rejects(openAuditJournal(path,{checkpointStore}),/signature/);
   await assert.rejects(publishAuditCheckpoint(receiptPath,newRaw,signing),/signature/);
+ }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('same checkpoint publication completes the receipt directory durability step',async(t)=>{
+ const root=await mkdtemp(join(tmpdir(),'omh-receipt-sync-'));
+ const path=join(root,'audit.jsonl'), receiptPath=join(root,'latest.json');
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const signing={journalId:'profile-sync',privateKey};
+ try{
+  const journal=await openAuditJournal(path);
+  try{
+   await journal.append({id:randomUUID(),tool:'omjb_status',phase:'completed',at:new Date().toISOString()});
+  }finally{await journal.close();}
+  const raw=await readFile(path,'utf8');
+  if(process.platform==='win32'){
+   // Windows intentionally does not use POSIX directory sync.
+   const first=await publishAuditCheckpoint(receiptPath,raw,{...signing,initialize:true});
+   assert.deepEqual(await publishAuditCheckpoint(receiptPath,raw,signing),first);
+   return;
+  }
+  const directory=await open(root,'r');
+  const prototype=Object.getPrototypeOf(directory);
+  const expected=await directory.stat();
+  await directory.close();
+  const sync=prototype.sync;
+  let attempts=0;
+  t.mock.method(prototype,'sync',async function(){
+   const actual=await this.stat();
+   if(actual.isDirectory()&&actual.dev===expected.dev&&actual.ino===expected.ino){
+    attempts++;
+    if(attempts<=2)throw Object.assign(new Error('Injected directory sync failure'),{code:'EIO'});
+   }
+   return sync.apply(this,arguments);
+  });
+  try{
+   await assert.rejects(publishAuditCheckpoint(receiptPath,raw,{...signing,initialize:true}),{code:'EIO'});
+   const prior=await readFile(receiptPath,'utf8');
+   await assert.rejects(publishAuditCheckpoint(receiptPath,raw,signing),{code:'EIO'});
+   const receipt=await publishAuditCheckpoint(receiptPath,raw,signing);
+   assert.equal(attempts,3);
+   assert.equal(await readFile(receiptPath,'utf8'),prior);
+   assert.equal(verifyAuditCheckpoint(raw,{...signing,publicKey,receipt}).count,1);
+  }finally{t.mock.restoreAll();}
  }finally{await rm(root,{recursive:true,force:true});}
 });

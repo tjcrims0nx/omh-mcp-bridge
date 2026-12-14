@@ -96,7 +96,9 @@ initialize: true})` for explicit first-time initialization. Thereafter omit
 `initialize`: publication verifies the previous signed prefix, rejects rollback
 or a divergent prefix, and replaces the receipt atomically under an exclusive
 publication lock. A leftover lock requires operator review. The receipt file
-is synced before replacement; directory sync is attempted on POSIX. Windows
+is synced before replacement. POSIX publication must sync the directory even
+when retrying the same checkpoint. If the first initialization reports a sync
+error after replacing the receipt, retry normally without `initialize`. Windows
 and remote filesystems require a separately verified storage durability policy.
 
 Pass `auditCheckpointStore: {path, journalId, publicKey}` to
