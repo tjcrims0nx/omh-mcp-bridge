@@ -4,7 +4,7 @@ import {dirname,basename,join,isAbsolute} from 'node:path';
 import {openAuditJournal} from './audit-journal.mjs';
 
 // Trusted desktop host only; auditPath must be distinct from evidence storage.
-export async function connectDesktopBridge(options,{authorize,auditPath}={}){
+export async function connectDesktopBridge(options,{authorize,auditPath,auditCheckpoint}={}){
   if(typeof authorize!=='function') throw new Error('Authorization required');
   if(typeof auditPath!=='string'||!isAbsolute(auditPath)) throw new Error('Absolute audit path required');
   const config=Object.freeze({...options});
@@ -20,7 +20,7 @@ export async function connectDesktopBridge(options,{authorize,auditPath}={}){
     if(normalize(existing)===normalize(db)||(s.ino===dbStat.ino&&s.dev===dbStat.dev))
       throw new Error('Audit path overlaps evidence');
   } catch(e){if(e.code!=='ENOENT') throw e;}
-  const journal=await openAuditJournal(target);
+  const journal=await openAuditJournal(target,{checkpoint:auditCheckpoint});
   let bridge;
   try{bridge=await connectAuthorizedEvidence(config,{authorize,audit:e=>journal.append(e),digest:a=>journal.digestArgs(a)});}
   catch(e){await journal.close();throw e;}
