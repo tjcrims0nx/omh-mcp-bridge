@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "checkedOn": "2026-12-28",
+  "scope": "Curated public reference, not a complete or live inventory.",
+  "directory": "https://chatgpt.com/plugins",
+  "catalogSource": "https://openai.com/business/plugins/",
+  "accessGuide": "https://help.openai.com/en/articles/11487775-connected-apps-in-chatgpt",
+  "entries": [
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Files, Docs, Sheets and Slides",
+      "listing": "https://openai.com/business/plugins/google-drive/",
+      "bridgeStatus": "operator-preview",
+      "guide": "../../docs/connectors/google-drive.md"
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "category": "Engineering & IT",
+      "publisher": "OpenAI",
+      "topics": "Repositories, pull requests and issues",
+      "listing": "https://openai.com/business/plugins/github/",
+      "bridgeStatus": "operator-preview",
+      "guide": "../github/README.md"
+    },
+    {
+      "id": "notion",
+      "name": "Notion",
+      "category": "Productivity",
+      "publisher": "Notion",
+      "topics": "Workspace pages and documents",
+      "listing": "https://openai.com/business/plugins/notion/",
+      "bridgeStatus": "operator-preview",
+      "guide": "../../docs/connectors/notion-pages.md"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Google email and conversations",
+      "listing": "https://openai.com/business/plugins/gmail/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "google-calendar",
+      "name": "Google Calendar",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Google calendar events and meeting availability",
+      "listing": "https://openai.com/business/plugins/google-calendar/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "microsoft-outlook-calendar",
+      "name": "Outlook Calendar",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Microsoft scheduling and appointments",
+      "listing": "https://openai.com/business/plugins/microsoft-outlook-calendar/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "microsoft-outlook-email",
+      "name": "Outlook Email",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Microsoft email and inbox",
+      "listing": "https://openai.com/business/plugins/microsoft-outlook-email/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "microsoft-sharepoint",
+      "name": "SharePoint",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Microsoft team files and OneDrive",
+      "listing": "https://openai.com/business/plugins/microsoft-sharepoint/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "microsoft-teams",
+      "name": "Teams",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Microsoft team chats and conversations",
+      "listing": "https://openai.com/business/plugins/microsoft-teams/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Team messages and channels",
+      "listing": "https://openai.com/business/plugins/slack/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "box",
+      "name": "Box",
+      "category": "Operations",
+      "publisher": "Box",
+      "topics": "Cloud files and documents",
+      "listing": "https://openai.com/business/plugins/box/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "category": "Design & Creative",
+      "publisher": "Canva Pty Ltd.",
+      "topics": "Designs and presentations",
+      "listing": "https://openai.com/business/plugins/canva/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "figma",
+      "name": "Figma",
+      "category": "Design & Creative",
+      "publisher": "Figma",
+      "topics": "Interface layouts and design files",
+      "listing": "https://openai.com/business/plugins/figma/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "hubspot",
+      "name": "HubSpot",
+      "category": "Operations",
+      "publisher": "HubSpot",
+      "topics": "Customer relationships and CRM",
+      "listing": "https://openai.com/business/plugins/hubspot/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "snowflake",
+      "name": "Snowflake",
+      "category": "Data",
+      "publisher": "OpenAI",
+      "topics": "Analytics and data warehouses",
+      "listing": "https://openai.com/business/plugins/snowflake/",
+      "bridgeStatus": "reference-only"
+    }
+  ]
+}

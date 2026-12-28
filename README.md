@@ -94,6 +94,13 @@ To refresh the directory and portable Markdown after editing `src/skill-catalog.
 
 Open the [Connections directory](connectors/index.html) for Google Drive & Docs, GitHub, and Notion, or follow the [operator setup guide](docs/connected-accounts.md). Each provider has its own consent, manual resource selection, explicit read and disconnect. This is separate from the five existing MCP evidence tools and the offline skills catalog. No account or content is available by default. The current local flows require a trusted operator host; Drive and Notion need a browser on that host, while GitHub device approval can use a separate browser. Provider registration and consent are required; end-to-end iPhone sign-in and live accounts are not verified.
 
+The Connections directory also includes three distinct entries:
+- **[Public ChatGPT app references](connectors/public-app-directory/index.html)**: search an offline selection of public listings, with links to OpenAI's source pages. It is not an exhaustive or live mirror, a list of your connected accounts, or an install flow.
+- **[ChatGPT connection options](connectors/chatgpt/index.html)**: a setup guide explaining ChatGPT as an MCP client and separate local-app sign-in. Neither is configured by the guide.
+- **[OpenAI API model preview](docs/connectors/openai-models.md)**: an operator can explicitly list model IDs using a project key in a private terminal. No ChatGPT login, inference or conversation access.
+
+None adds model-callable tools or propagates ChatGPT permissions. The [skills directory](skills/index.html) remains separate.
+
 To use a selected preview in Harness, explicitly review and save a local text file of up to 16 KiB (including the provider/item labels), then select it manually using **+ → Files** and review the draft before sending. See [selected preview attachment](docs/connectors/selected-preview-attachment.md). Saving does not send to a model, create a live link or grant account tools. This is not an integrated sign-in picker inside Harness.
 
 ## Desktop quick start
