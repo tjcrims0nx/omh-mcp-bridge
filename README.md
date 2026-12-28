@@ -95,7 +95,7 @@ To refresh the directory and portable Markdown after editing `src/skill-catalog.
 Open the [Connections directory](connectors/index.html) for Google Drive & Docs, GitHub, and Notion, or follow the [operator setup guide](docs/connected-accounts.md). Each provider has its own consent, manual resource selection, explicit read and disconnect. This is separate from the five existing MCP evidence tools and the offline skills catalog. No account or content is available by default. The current local flows require a trusted operator host; Drive and Notion need a browser on that host, while GitHub device approval can use a separate browser. Provider registration and consent are required; end-to-end iPhone sign-in and live accounts are not verified.
 
 The Connections directory also includes three distinct entries:
-- **[Public ChatGPT app references](connectors/public-app-directory/index.html)**: search an offline selection of public listings, with links to OpenAI's source pages. It is not an exhaustive or live mirror, a list of your connected accounts, or an install flow.
+- **[Developer Plugins](connectors/public-app-directory/index.html)**: search 15 engineering tools by task, from issue review to release handoffs. Three have local operator preview guides; twelve are references. No accounts connect automatically.
 - **[ChatGPT connection options](connectors/chatgpt/index.html)**: a setup guide explaining ChatGPT as an MCP client and separate local-app sign-in. Neither is configured by the guide.
 - **[OpenAI API model preview](docs/connectors/openai-models.md)**: an operator can explicitly list model IDs using a project key in a private terminal. No ChatGPT login, inference or conversation access.
 

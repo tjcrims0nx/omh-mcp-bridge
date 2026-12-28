@@ -1,21 +1,11 @@
 {
-  "schema": 1,
+  "schema": 2,
   "checkedOn": "2026-12-28",
-  "scope": "Curated public reference, not a complete or live inventory.",
+  "scope": "Curated developer workflow references and separately operated local previews.",
   "directory": "https://chatgpt.com/plugins",
   "catalogSource": "https://openai.com/business/plugins/",
   "accessGuide": "https://help.openai.com/en/articles/11487775-connected-apps-in-chatgpt",
   "entries": [
-    {
-      "id": "google-drive",
-      "name": "Google Drive",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Files, Docs, Sheets and Slides",
-      "listing": "https://openai.com/business/plugins/google-drive/",
-      "bridgeStatus": "operator-preview",
-      "guide": "../../docs/connectors/google-drive.md"
-    },
     {
       "id": "github",
       "name": "GitHub",
@@ -24,7 +14,82 @@
       "topics": "Repositories, pull requests and issues",
       "listing": "https://openai.com/business/plugins/github/",
       "bridgeStatus": "operator-preview",
-      "guide": "../github/README.md"
+      "guide": "../github/README.md",
+      "section": "Code & CI",
+      "mark": "GH",
+      "description": "Review open issues and pull requests in one selected repository."
+    },
+    {
+      "id": "circleci",
+      "name": "CircleCI",
+      "publisher": "CircleCI",
+      "listing": "https://circleci.com/docs/api/v2/",
+      "bridgeStatus": "reference-only",
+      "topics": "Build status, CI workflows and pipelines",
+      "section": "Code & CI",
+      "mark": "CI",
+      "description": "Build pipelines, test results and workflow status."
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "category": "Engineering & IT",
+      "publisher": "Vercel Labs",
+      "topics": "Web projects and deployments",
+      "listing": "https://openai.com/business/plugins/vercel/",
+      "bridgeStatus": "reference-only",
+      "section": "Code & CI",
+      "mark": "V",
+      "description": "Deployment previews and web project builds."
+    },
+    {
+      "id": "linear",
+      "name": "Linear",
+      "category": "Productivity",
+      "publisher": "Linear Orbit, Inc",
+      "topics": "Issues and projects",
+      "listing": "https://openai.com/business/plugins/linear/",
+      "bridgeStatus": "reference-only",
+      "section": "Planning & design",
+      "mark": "L",
+      "description": "Triage engineering issues and plan releases."
+    },
+    {
+      "id": "atlassian",
+      "name": "Atlassian",
+      "category": "Productivity",
+      "publisher": "Atlassian",
+      "topics": "Jira, Confluence and Rovo",
+      "listing": "https://openai.com/business/plugins/atlassian/",
+      "bridgeStatus": "reference-only",
+      "section": "Planning & design",
+      "mark": "A",
+      "description": "Track work in Jira and specs in Confluence. Also known as Rovo."
+    },
+    {
+      "id": "figma",
+      "name": "Figma",
+      "category": "Design & Creative",
+      "publisher": "Figma",
+      "topics": "Interface layouts and design files",
+      "listing": "https://openai.com/business/plugins/figma/",
+      "bridgeStatus": "reference-only",
+      "section": "Planning & design",
+      "mark": "F",
+      "description": "Interface specifications, components and design handoff."
+    },
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Files, Docs, Sheets and Slides",
+      "listing": "https://openai.com/business/plugins/google-drive/",
+      "bridgeStatus": "operator-preview",
+      "guide": "../../docs/connectors/google-drive.md",
+      "section": "Docs & data",
+      "mark": "GD",
+      "description": "Choose one Google Doc for a local text preview."
     },
     {
       "id": "notion",
@@ -34,106 +99,10 @@
       "topics": "Workspace pages and documents",
       "listing": "https://openai.com/business/plugins/notion/",
       "bridgeStatus": "operator-preview",
-      "guide": "../../docs/connectors/notion-pages.md"
-    },
-    {
-      "id": "gmail",
-      "name": "Gmail",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Google email and conversations",
-      "listing": "https://openai.com/business/plugins/gmail/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "google-calendar",
-      "name": "Google Calendar",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Google calendar events and meeting availability",
-      "listing": "https://openai.com/business/plugins/google-calendar/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "microsoft-outlook-calendar",
-      "name": "Outlook Calendar",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Microsoft scheduling and appointments",
-      "listing": "https://openai.com/business/plugins/microsoft-outlook-calendar/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "microsoft-outlook-email",
-      "name": "Outlook Email",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Microsoft email and inbox",
-      "listing": "https://openai.com/business/plugins/microsoft-outlook-email/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "microsoft-sharepoint",
-      "name": "SharePoint",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Microsoft team files and OneDrive",
-      "listing": "https://openai.com/business/plugins/microsoft-sharepoint/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "microsoft-teams",
-      "name": "Teams",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Microsoft team chats and conversations",
-      "listing": "https://openai.com/business/plugins/microsoft-teams/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "slack",
-      "name": "Slack",
-      "category": "Productivity",
-      "publisher": "OpenAI",
-      "topics": "Team messages and channels",
-      "listing": "https://openai.com/business/plugins/slack/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "box",
-      "name": "Box",
-      "category": "Operations",
-      "publisher": "Box",
-      "topics": "Cloud files and documents",
-      "listing": "https://openai.com/business/plugins/box/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "canva",
-      "name": "Canva",
-      "category": "Design & Creative",
-      "publisher": "Canva Pty Ltd.",
-      "topics": "Designs and presentations",
-      "listing": "https://openai.com/business/plugins/canva/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "figma",
-      "name": "Figma",
-      "category": "Design & Creative",
-      "publisher": "Figma",
-      "topics": "Interface layouts and design files",
-      "listing": "https://openai.com/business/plugins/figma/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "hubspot",
-      "name": "HubSpot",
-      "category": "Operations",
-      "publisher": "HubSpot",
-      "topics": "Customer relationships and CRM",
-      "listing": "https://openai.com/business/plugins/hubspot/",
-      "bridgeStatus": "reference-only"
+      "guide": "../../docs/connectors/notion-pages.md",
+      "section": "Docs & data",
+      "mark": "N",
+      "description": "Preview a single shared project page or runbook."
     },
     {
       "id": "snowflake",
@@ -142,214 +111,82 @@
       "publisher": "OpenAI",
       "topics": "Analytics and data warehouses",
       "listing": "https://openai.com/business/plugins/snowflake/",
-      "bridgeStatus": "reference-only"
+      "bridgeStatus": "reference-only",
+      "section": "Docs & data",
+      "mark": "SF",
+      "description": "Analytics datasets and warehouse documentation."
     },
     {
-      "id": "dropbox",
-      "name": "Dropbox",
-      "category": "Productivity",
-      "publisher": "Dropbox",
-      "topics": "Files and folders",
-      "listing": "https://openai.com/business/plugins/dropbox/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "monday-com",
-      "name": "monday.com",
-      "category": "Productivity",
-      "publisher": "Monday.com",
-      "topics": "Project boards and work tracking",
-      "listing": "https://openai.com/business/plugins/monday-com/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "atlassian",
-      "name": "Atlassian",
-      "category": "Productivity",
-      "publisher": "Atlassian",
-      "topics": "Jira, Confluence and Rovo",
-      "listing": "https://openai.com/business/plugins/atlassian/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "linear",
-      "name": "Linear",
-      "category": "Productivity",
-      "publisher": "Linear Orbit, Inc",
-      "topics": "Issues and projects",
-      "listing": "https://openai.com/business/plugins/linear/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "airtable",
-      "name": "Airtable",
-      "category": "Productivity",
-      "publisher": "Airtable",
-      "topics": "Bases and structured records",
-      "listing": "https://openai.com/business/plugins/airtable/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "google-contacts",
-      "name": "Google Contacts",
+      "id": "slack",
+      "name": "Slack",
       "category": "Productivity",
       "publisher": "OpenAI",
-      "topics": "Saved contacts and address book",
-      "listing": "https://openai.com/business/plugins/google-contacts/",
-      "bridgeStatus": "reference-only"
+      "topics": "Team messages and channels",
+      "listing": "https://openai.com/business/plugins/slack/",
+      "bridgeStatus": "reference-only",
+      "section": "Team workflow",
+      "mark": "S",
+      "description": "Engineering channels, incident discussions and handoffs."
     },
     {
-      "id": "adobe-express",
-      "name": "Adobe Express",
-      "category": "Design & Creative",
-      "publisher": "Adobe",
-      "topics": "Creative layouts and social graphics",
-      "listing": "https://openai.com/business/plugins/adobe-express/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "adobe-acrobat",
-      "name": "Adobe Acrobat",
+      "id": "microsoft-teams",
+      "name": "Teams",
       "category": "Productivity",
-      "publisher": "Adobe Acrobat",
-      "topics": "PDFs and documents",
-      "listing": "https://openai.com/business/plugins/adobe-acrobat/",
-      "bridgeStatus": "reference-only"
+      "publisher": "OpenAI",
+      "topics": "Microsoft team chats and conversations",
+      "listing": "https://openai.com/business/plugins/microsoft-teams/",
+      "bridgeStatus": "reference-only",
+      "section": "Team workflow",
+      "mark": "T",
+      "description": "Project discussions and engineering team handoffs."
     },
     {
-      "id": "adobe",
-      "name": "Adobe",
-      "category": "Design & Creative",
-      "publisher": "Adobe Inc",
-      "topics": "Image editing; formerly Photoshop",
-      "listing": "https://openai.com/business/plugins/adobe/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "spotify",
-      "name": "Spotify",
-      "category": "Entertainment",
-      "publisher": "Spotify",
-      "topics": "Music and playlists",
-      "listing": "https://chatgpt.com/plugins/plugin_asdk_app_68de829bf7648191acd70a907364c67c",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "vercel",
-      "name": "Vercel",
-      "category": "Engineering & IT",
-      "publisher": "Vercel Labs",
-      "topics": "Web projects and deployments",
-      "listing": "https://openai.com/business/plugins/vercel/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "stripe",
-      "name": "Stripe",
-      "category": "Finance",
-      "publisher": "Stripe",
-      "topics": "Payments and billing",
-      "listing": "https://openai.com/business/plugins/stripe/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "salesforce",
-      "name": "Salesforce",
-      "category": "Operations",
-      "publisher": "Salesforce",
-      "topics": "Sales and customer records",
-      "listing": "https://openai.com/business/plugins/salesforce/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "highlevel",
-      "name": "HighLevel",
-      "category": "Operations",
-      "publisher": "HighLevel",
-      "topics": "LeadConnector, leads and CRM",
-      "listing": "https://openai.com/business/plugins/highlevel/",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "fireflies",
-      "name": "Fireflies",
+      "id": "gmail",
+      "name": "Gmail",
       "category": "Productivity",
-      "publisher": "Fireflies",
-      "topics": "Meeting notes and transcripts",
-      "listing": "https://openai.com/business/plugins/fireflies/",
-      "bridgeStatus": "reference-only"
+      "publisher": "OpenAI",
+      "topics": "Google email and conversations",
+      "listing": "https://openai.com/business/plugins/gmail/",
+      "bridgeStatus": "reference-only",
+      "section": "Team workflow",
+      "mark": "GM",
+      "description": "Release notifications, review requests and engineering mail."
     },
     {
-      "id": "booking-com",
-      "name": "Booking.com",
-      "category": "Travel",
-      "publisher": "Booking.com B.V.",
-      "topics": "Hotels and stays",
-      "listing": "https://chatgpt.com/plugins/booking-com",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "expedia",
-      "name": "Expedia",
-      "category": "Travel",
-      "publisher": "Expedia Group",
-      "topics": "Trips and accommodation",
-      "listing": "https://chatgpt.com/plugins/expedia",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "tripadvisor",
-      "name": "Tripadvisor",
-      "category": "Travel",
-      "publisher": "App developer",
-      "topics": "Travel reviews and places",
-      "listing": "https://chatgpt.com/plugins/tripadvisor",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "doordash",
-      "name": "DoorDash",
-      "category": "Other",
-      "publisher": "Doordash",
-      "topics": "Restaurants and food delivery",
-      "listing": "https://chatgpt.com/plugins/doordash",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "instacart",
-      "name": "Instacart",
-      "category": "Other",
-      "publisher": "Maplebear Inc.",
-      "topics": "Groceries and shopping",
-      "listing": "https://chatgpt.com/plugins/instacart",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "target",
-      "name": "Target",
-      "category": "Other",
-      "publisher": "App developer",
-      "topics": "Retail and shopping",
-      "listing": "https://chatgpt.com/plugins/target",
-      "bridgeStatus": "reference-only"
-    },
-    {
-      "id": "zillow",
-      "name": "Zillow",
+      "id": "microsoft-outlook-email",
+      "name": "Outlook Email",
       "category": "Productivity",
-      "publisher": "Zillow Inc.",
-      "topics": "Housing and real estate",
-      "listing": "https://openai.com/business/plugins/zillow/",
-      "bridgeStatus": "reference-only"
+      "publisher": "OpenAI",
+      "topics": "Microsoft email and inbox",
+      "listing": "https://openai.com/business/plugins/microsoft-outlook-email/",
+      "bridgeStatus": "reference-only",
+      "section": "Team workflow",
+      "mark": "OE",
+      "description": "Triage project and build notifications in Outlook."
     },
     {
-      "id": "alltrails",
-      "name": "AllTrails",
-      "category": "Other",
-      "publisher": "AllTrails",
-      "topics": "Hiking and trails",
-      "listing": "https://chatgpt.com/plugins/alltrails",
-      "bridgeStatus": "reference-only"
+      "id": "google-calendar",
+      "name": "Google Calendar",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Google calendar events and meeting availability",
+      "listing": "https://openai.com/business/plugins/google-calendar/",
+      "bridgeStatus": "reference-only",
+      "section": "Team workflow",
+      "mark": "GC",
+      "description": "Release windows, reviews and team availability."
+    },
+    {
+      "id": "microsoft-outlook-calendar",
+      "name": "Outlook Calendar",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Microsoft scheduling and appointments",
+      "listing": "https://openai.com/business/plugins/microsoft-outlook-calendar/",
+      "bridgeStatus": "reference-only",
+      "section": "Team workflow",
+      "mark": "OC",
+      "description": "Coordinate review meetings and release windows."
     }
   ]
 }
