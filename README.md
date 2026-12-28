@@ -80,6 +80,18 @@ Install JavaScript dependencies from the lockfile:
 npm ci --ignore-scripts --no-audit --no-fund
 ```
 
+## Skills directory
+
+Open **[the built-in skills directory](skills/index.html)** from an extracted source package in your browser. On GitHub, [browse the Markdown files](skills/) instead. Search by name, publisher or keyword, filter by category and expand a skill card to read the guide. A separate Bridge capabilities section lists the existing five read-only tools, with searchable names, descriptions and result boundaries. ‘Built in’ does not indicate an active connection. No server, account, keys or install command is needed to browse.
+
+The Bridge exposes the same three original guides through standard MCP `resources/list` and `resources/read`: `omh-skill://catalog/bug-report`, `omh-skill://catalog/release-notes` and `omh-skill://catalog/accessibility-review`. Clients must support MCP resources; tool-only clients can use the offline directory. These [Agent Skills](https://agentskills.io/specification) documents are maintained with the Bridge. They do not register new tools, install third-party code or connect external accounts.
+
+To refresh the directory and portable Markdown after editing `src/skill-catalog.mjs`, run `node scripts/build-skill-directory.mjs`. Use `--check` to detect stale generated files.
+
+## Account connectors
+
+Open the [Connections directory](connectors/index.html) for Google Drive & Docs, GitHub, and Notion, or follow the [operator setup guide](docs/connected-accounts.md). Each provider has its own consent, manual resource selection, explicit read and disconnect. This is separate from the five existing MCP evidence tools and the offline skills catalog. No account or content is available by default.
+
 ## Desktop quick start
 
 `connectDesktopBridge` is an operator-facing composition of the local evidence

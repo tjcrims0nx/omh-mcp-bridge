@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect Google Drive · OpenMind</title>
+<link rel="stylesheet" href="/page.css"><main><p class="kicker">OpenMind MCP Bridge · Connections</p><h1>Google Drive / Docs</h1>
+<p>Choose one Google Doc and preview its text. Google’s per-file permission allows edits to chosen files, but Bridge only reads. It cannot list your Drive, edit documents, or send the preview to a model.</p>
+<fieldset id="config"><legend>Google app configuration</legend>
+<label>OAuth web client ID <input id="client" autocomplete="off" spellcheck="false"></label>
+<label>Cloud project number <input id="project" inputmode="numeric" autocomplete="off"></label>
+<label>Restricted Picker browser API key <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+<p>Use public client configuration, never a client secret, access token, password, or service-account file.</p></fieldset>
+<div><button id="prepare">Load Google services</button><button id="connect" disabled>Connect account</button>
+<button id="choose" disabled>Choose a Google Doc</button><button id="preview" disabled>Preview selected document</button>
+<button id="leave" disabled>Disconnect locally</button><button id="revoke" disabled>Disconnect and revoke Google grant</button></div>
+<p id="status" aria-live="polite">Disconnected. No request has been sent.</p><h2 id="title">Document preview</h2>
+<pre id="output" tabindex="0"></pre></main><script src="/page.mjs" type="module"></script></html>

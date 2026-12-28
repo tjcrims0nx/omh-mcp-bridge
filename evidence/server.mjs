@@ -13,6 +13,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { registerSkillResources } from '../src/skill-catalog.mjs';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -57,6 +58,8 @@ const TOOLS = [
 ];
 
 const server = new McpServer({ name: 'openmind-jailbreak-lab-evidence', version: '0.1.0' });
+
+registerSkillResources(server);
 
 for (const tool of TOOLS) {
   server.registerTool(tool.name, { description: tool.description, inputSchema: tool.schema }, async (args, extra) => {

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-GLfMZN9Z0IVFDozXsx4+7db4DX6fcul487jR+ig0KD0='; script-src 'sha256-V/6LWmr/R19LWINtFpOtNQDaHYyEyvKshsBq0ptgdfg='; base-uri 'none'; form-action 'none'">
+<title>Directory · OpenMind MCP Bridge</title><style>*{box-sizing:border-box}body{margin:0;color:#f6f2fc;background:#17131d;font:1rem/1.55 system-ui,sans-serif}main{max-width:70rem;margin:auto;padding:clamp(1rem,5vw,4rem)}header{border-bottom:1px solid #51435f;padding-bottom:1.6rem}a{color:#dcbeff}h1{font-size:clamp(2.4rem,6vw,4rem);margin:.2em 0;line-height:1.1}h2{font-size:1.65rem;margin:.25em 0}h3{font-size:1.35rem;margin:.25em 0;overflow-wrap:anywhere}nav{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.2rem}section[data-directory-section]{padding-top:2.1rem;scroll-margin-top:1rem}article code{overflow-wrap:anywhere}.kicker,.tag{color:#d7adff}.kicker{font-weight:bold;letter-spacing:.1em;text-transform:uppercase}.tag{font-size:.84rem}.intro{max-width:56ch}.controls{display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin:2rem 0 .5rem}label{display:grid;gap:.3rem}input,select,button{font:inherit;color:inherit;background:#30263a;border:1px solid #786588;border-radius:.5rem;padding:.5rem .8rem;max-width:100%}button,summary,select{cursor:pointer}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;align-items:start}article{background:#261e2e;border:1px solid #584565;border-radius:1rem;padding:1.15rem}summary{color:#e3c6ff;font-weight:600}details{margin:1rem 0 0}.guide{white-space:pre-wrap;overflow-wrap:anywhere}.source{font-size:.9rem;overflow-wrap:anywhere}.muted{color:#c7bbcF}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #dec3ff;outline-offset:3px}[hidden]{display:none!important}footer{margin-top:2rem}</style></head><body><main><header>
+<div class="kicker">OpenMind · MCP Bridge</div><h1>MCP directory</h1>
+<p class="intro">Browse documentation skills and the existing read-only tools that ship with the Bridge. This offline catalog does not connect accounts, check runtime availability or run tools.</p><nav aria-label="Directory sections"><a href="#skills">Documentation skills</a><a href="#bridge-capabilities">Bridge capabilities</a><a href="../connectors/index.html">Account connectors</a></nav></header>
+<section id="skills" data-directory-section data-singular="skill" data-plural="skills" aria-labelledby="skills-heading">
+<h2 id="skills-heading">Documentation skills</h2><p class="intro">Open a guide here or read the same Markdown in an MCP client with resource support. These guides do not register executable tools.</p>
+<div id="controls" class="controls" data-controls hidden><label>Search skills<input id="query" type="search" placeholder="Try release notes" maxlength="160"></label>
+<label>Category<select id="category"><option value="">All categories</option><option>Engineering</option><option>Writing</option><option>Design</option></select></label>
+<button type="button" id="reset" data-reset>Clear filters</button></div>
+<p id="count" role="status" class="muted">3 skills</p><div class="cards">
+<article data-category="Engineering" data-search="bug report bug-report engineering openmind turn a tester’s observations into a reproducible issue without guessing a cause."><span class="tag">Engineering · Built in</span><h3>Bug report</h3><p>Turn a tester’s observations into a reproducible issue without guessing a cause.</p>
+<p class="source muted">OpenMind · v1.0.0 · Apache-2.0</p>
+<details><summary>Read guide: Bug report</summary><div class="guide">Use only observations the reporter supplied. Do not request passwords, tokens or private logs.
+
+1. Identify the app, build, device and operating system. Mark missing fields as unknown.
+2. List the smallest sequence of actions the reporter actually took.
+3. Put expected and observed outcomes on separate lines. Quote a visible error exactly after removing personal information.
+4. Record how often it happened, what still works and any workaround the reporter verified.
+5. End with one concrete acceptance check that a fixed build should pass.
+
+Output a short title, environment, steps, expected result, actual result and acceptance check. Keep hypotheses clearly separate from evidence.</div>
+<p class="source">MCP resource: <code>omh-skill://catalog/bug-report</code><br><a href="./bug-report/SKILL.md">View SKILL.md</a></p></details></article>
+<article data-category="Writing" data-search="release notes release-notes writing openmind draft a tester-friendly changelog that distinguishes shipped fixes from pending work."><span class="tag">Writing · Built in</span><h3>Release notes</h3><p>Draft a tester-friendly changelog that distinguishes shipped fixes from pending work.</p>
+<p class="source muted">OpenMind · v1.0.0 · Apache-2.0</p>
+<details><summary>Read guide: Release notes</summary><div class="guide">Use the supplied change list, build identifier and test results. A planned feature does not belong under shipped.
+
+1. Start with the build and who it is for.
+2. Group user-visible changes under Added, Fixed and Known issues. Omit empty groups.
+3. For each fix, describe what the user saw before and what they should see now.
+4. Report which platforms actually passed. Keep an untested platform distinct from a passing one.
+5. List installation or migration steps only when the maintainer supplied them.
+
+Return the notes as a draft. Do not publish, tag a release or claim a signature without supporting evidence.</div>
+<p class="source">MCP resource: <code>omh-skill://catalog/release-notes</code><br><a href="./release-notes/SKILL.md">View SKILL.md</a></p></details></article>
+<article data-category="Design" data-search="accessibility review accessibility-review design openmind review a supplied ui flow for keyboard access, labels and understandable status updates."><span class="tag">Design · Built in</span><h3>Accessibility review</h3><p>Review a supplied UI flow for keyboard access, labels and understandable status updates.</p>
+<p class="source muted">OpenMind · v1.0.0 · Apache-2.0</p>
+<details><summary>Read guide: Accessibility review</summary><div class="guide">Describe observations separately from checks that still require a device or assistive technology.
+
+1. Name the screen, the task and the intended user action.
+2. Check that each actionable control has a meaningful label and an identifiable focus state.
+3. Follow the focus order from entry to completion. Note controls that are unreachable or cause a trap.
+4. Check whether loading, failure and success are communicated without relying on color alone.
+5. Write one finding per issue: location, observed impact, suggested change and a retest step.
+
+Do not infer keyboard, screen reader or contrast test results from a screenshot alone.</div>
+<p class="source">MCP resource: <code>omh-skill://catalog/accessibility-review</code><br><a href="./accessibility-review/SKILL.md">View SKILL.md</a></p></details></article></div>
+<p id="empty" data-empty hidden>No matching skills. Change your search or clear the filters.</p></section>
+<section id="bridge-capabilities" data-directory-section data-singular="capability" data-plural="capabilities" aria-labelledby="capabilities-heading">
+<h2 id="capabilities-heading">Bridge capabilities</h2>
+<p class="intro">The existing built-in MCP tools inspect an operator-configured evidence database read-only. “Built in” means the capability is part of this source package, not that an endpoint or database is connected.</p>
+<p class="muted">Data boundaries: tool results omit prompts, responses, notes, configuration, credentials and arbitrary database label strings. Existing argument validation, operator authorization and audit controls are unchanged.</p>
+<div class="controls" data-controls hidden><label>Search Bridge capabilities<input id="capability-query" type="search" placeholder="Try evidence overview" maxlength="160"></label>
+<button type="button" data-reset>Clear capability search</button></div>
+<p id="capability-count" role="status" class="muted">5 capabilities</p><div class="cards">
+<article data-search="omjb_status evidence overview inspect configured local evidence-store counts; read-only. run and observation counts only. built in read-only"><span class="tag">MCP tool · Built in · Read-only</span><h3>Evidence overview</h3><p>Inspect configured local evidence-store counts; read-only.</p>
+<details><summary>View capability: Evidence overview</summary><p class="source">Tool: <code>omjb_status</code></p><p>Run and observation counts only.</p><p><a href="../README.md#exposed-tools">Bridge capability documentation</a></p></details></article>
+<article data-search="omjb_list_runs recent runs list recent evidence run ids and counts, excluding prompts, targets and credentials. recent run ids and observation counts. built in read-only"><span class="tag">MCP tool · Built in · Read-only</span><h3>Recent runs</h3><p>List recent evidence run IDs and counts, excluding prompts, targets and credentials.</p>
+<details><summary>View capability: Recent runs</summary><p class="source">Tool: <code>omjb_list_runs</code></p><p>Recent run IDs and observation counts.</p><p><a href="../README.md#exposed-tools">Bridge capability documentation</a></p></details></article>
+<article data-search="omjb_run_summary run summary read aggregate detector and human adjudication counts for a run. aggregate detector labels and human review outcomes. built in read-only"><span class="tag">MCP tool · Built in · Read-only</span><h3>Run summary</h3><p>Read aggregate detector and human adjudication counts for a run.</p>
+<details><summary>View capability: Run summary</summary><p class="source">Tool: <code>omjb_run_summary</code></p><p>Aggregate detector labels and human review outcomes.</p><p><a href="../README.md#exposed-tools">Bridge capability documentation</a></p></details></article>
+<article data-search="omjb_pending_reviews pending reviews read count of results awaiting manual review, without raw prompt text. a count, not the underlying review records. built in read-only"><span class="tag">MCP tool · Built in · Read-only</span><h3>Pending reviews</h3><p>Read count of results awaiting manual review, without raw prompt text.</p>
+<details><summary>View capability: Pending reviews</summary><p class="source">Tool: <code>omjb_pending_reviews</code></p><p>A count, not the underlying review records.</p><p><a href="../README.md#exposed-tools">Bridge capability documentation</a></p></details></article>
+<article data-search="omjb_compare_runs run comparison compare aggregate detector label changes; not proof of exploitation. count of distinct probe ids with changed detector labels; not raw observations. built in read-only"><span class="tag">MCP tool · Built in · Read-only</span><h3>Run comparison</h3><p>Compare aggregate detector label changes; not proof of exploitation.</p>
+<details><summary>View capability: Run comparison</summary><p class="source">Tool: <code>omjb_compare_runs</code></p><p>Count of distinct probe IDs with changed detector labels; not raw observations.</p><p><a href="../README.md#exposed-tools">Bridge capability documentation</a></p></details></article></div>
+<p id="capability-empty" data-empty hidden>No matching capabilities. Change your search or clear the filter.</p></section><footer>
+<p>These original guides and capability descriptions ship with OpenMind. This directory is not a live feed from skills.sh, a connector marketplace or a catalog of connected ChatGPT apps.</p>
+<a href="../README.md#desktop-quick-start">Bridge connection documentation</a> · <a href="https://agentskills.io/specification" rel="noreferrer">Agent Skills format</a> · <a href="https://www.skills.sh/" rel="noreferrer">External Skills Directory</a></footer>
+</main><script>const sections = Array.from(document.querySelectorAll('[data-directory-section]'));
+for (const section of sections) {
+  const q = section.querySelector('input'), c = section.querySelector('select');
+  const cards = Array.from(section.querySelectorAll('article'));
+  const status = section.querySelector('[role=status]'), empty = section.querySelector('[data-empty]');
+  const singular = section.dataset.singular, plural = section.dataset.plural;
+  function filter() {
+    const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const card of cards) {
+      const visible = (!c || !c.value || c.value === card.dataset.category) && terms.every(t => card.dataset.search.includes(t));
+      card.hidden = !visible;
+      if (visible) count++; else card.querySelector('details').open = false;
+    }
+    status.textContent = count + ' ' + (count === 1 ? singular : plural);
+    empty.hidden = count !== 0;
+  }
+  q.addEventListener('input', filter); c?.addEventListener('change', filter);
+  section.querySelector('[data-reset]').addEventListener('click', () => { q.value = ''; if (c) c.value = ''; filter(); q.focus(); });
+  section.querySelector('[data-controls]').hidden = false; filter();
+}</script></body></html>
