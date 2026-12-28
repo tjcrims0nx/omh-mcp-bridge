@@ -143,6 +143,213 @@
       "topics": "Analytics and data warehouses",
       "listing": "https://openai.com/business/plugins/snowflake/",
       "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "dropbox",
+      "name": "Dropbox",
+      "category": "Productivity",
+      "publisher": "Dropbox",
+      "topics": "Files and folders",
+      "listing": "https://openai.com/business/plugins/dropbox/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "monday-com",
+      "name": "monday.com",
+      "category": "Productivity",
+      "publisher": "Monday.com",
+      "topics": "Project boards and work tracking",
+      "listing": "https://openai.com/business/plugins/monday-com/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "atlassian",
+      "name": "Atlassian",
+      "category": "Productivity",
+      "publisher": "Atlassian",
+      "topics": "Jira, Confluence and Rovo",
+      "listing": "https://openai.com/business/plugins/atlassian/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "linear",
+      "name": "Linear",
+      "category": "Productivity",
+      "publisher": "Linear Orbit, Inc",
+      "topics": "Issues and projects",
+      "listing": "https://openai.com/business/plugins/linear/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "airtable",
+      "name": "Airtable",
+      "category": "Productivity",
+      "publisher": "Airtable",
+      "topics": "Bases and structured records",
+      "listing": "https://openai.com/business/plugins/airtable/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "google-contacts",
+      "name": "Google Contacts",
+      "category": "Productivity",
+      "publisher": "OpenAI",
+      "topics": "Saved contacts and address book",
+      "listing": "https://openai.com/business/plugins/google-contacts/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "adobe-express",
+      "name": "Adobe Express",
+      "category": "Design & Creative",
+      "publisher": "Adobe",
+      "topics": "Creative layouts and social graphics",
+      "listing": "https://openai.com/business/plugins/adobe-express/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "adobe-acrobat",
+      "name": "Adobe Acrobat",
+      "category": "Productivity",
+      "publisher": "Adobe Acrobat",
+      "topics": "PDFs and documents",
+      "listing": "https://openai.com/business/plugins/adobe-acrobat/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "adobe",
+      "name": "Adobe",
+      "category": "Design & Creative",
+      "publisher": "Adobe Inc",
+      "topics": "Image editing; formerly Photoshop",
+      "listing": "https://openai.com/business/plugins/adobe/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "category": "Entertainment",
+      "publisher": "Spotify",
+      "topics": "Music and playlists",
+      "listing": "https://chatgpt.com/plugins/plugin_asdk_app_68de829bf7648191acd70a907364c67c",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "category": "Engineering & IT",
+      "publisher": "Vercel Labs",
+      "topics": "Web projects and deployments",
+      "listing": "https://openai.com/business/plugins/vercel/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "category": "Finance",
+      "publisher": "Stripe",
+      "topics": "Payments and billing",
+      "listing": "https://openai.com/business/plugins/stripe/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "salesforce",
+      "name": "Salesforce",
+      "category": "Operations",
+      "publisher": "Salesforce",
+      "topics": "Sales and customer records",
+      "listing": "https://openai.com/business/plugins/salesforce/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "highlevel",
+      "name": "HighLevel",
+      "category": "Operations",
+      "publisher": "HighLevel",
+      "topics": "LeadConnector, leads and CRM",
+      "listing": "https://openai.com/business/plugins/highlevel/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "fireflies",
+      "name": "Fireflies",
+      "category": "Productivity",
+      "publisher": "Fireflies",
+      "topics": "Meeting notes and transcripts",
+      "listing": "https://openai.com/business/plugins/fireflies/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "booking-com",
+      "name": "Booking.com",
+      "category": "Travel",
+      "publisher": "Booking.com B.V.",
+      "topics": "Hotels and stays",
+      "listing": "https://chatgpt.com/plugins/booking-com",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "expedia",
+      "name": "Expedia",
+      "category": "Travel",
+      "publisher": "Expedia Group",
+      "topics": "Trips and accommodation",
+      "listing": "https://chatgpt.com/plugins/expedia",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "tripadvisor",
+      "name": "Tripadvisor",
+      "category": "Travel",
+      "publisher": "App developer",
+      "topics": "Travel reviews and places",
+      "listing": "https://chatgpt.com/plugins/tripadvisor",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "doordash",
+      "name": "DoorDash",
+      "category": "Other",
+      "publisher": "Doordash",
+      "topics": "Restaurants and food delivery",
+      "listing": "https://chatgpt.com/plugins/doordash",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "instacart",
+      "name": "Instacart",
+      "category": "Other",
+      "publisher": "Maplebear Inc.",
+      "topics": "Groceries and shopping",
+      "listing": "https://chatgpt.com/plugins/instacart",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "target",
+      "name": "Target",
+      "category": "Other",
+      "publisher": "App developer",
+      "topics": "Retail and shopping",
+      "listing": "https://chatgpt.com/plugins/target",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "zillow",
+      "name": "Zillow",
+      "category": "Productivity",
+      "publisher": "Zillow Inc.",
+      "topics": "Housing and real estate",
+      "listing": "https://openai.com/business/plugins/zillow/",
+      "bridgeStatus": "reference-only"
+    },
+    {
+      "id": "alltrails",
+      "name": "AllTrails",
+      "category": "Other",
+      "publisher": "AllTrails",
+      "topics": "Hiking and trails",
+      "listing": "https://chatgpt.com/plugins/alltrails",
+      "bridgeStatus": "reference-only"
     }
   ]
 }

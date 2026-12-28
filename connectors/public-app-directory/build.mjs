@@ -8,6 +8,19 @@ const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','
 const guideById = new Map([
   ['google-drive','../../docs/connectors/google-drive.md'],['github','../github/README.md'],['notion','../../docs/connectors/notion-pages.md'],
 ]);
+// These sources were verified on ChatGPT; some listings use opaque IDs.
+// These are source references only. Do not accept arbitrary links, plugins or endpoints.
+const chatgptListingById = new Map([
+  ["spotify","https://chatgpt.com/plugins/plugin_asdk_app_68de829bf7648191acd70a907364c67c"],
+  ["booking-com","https://chatgpt.com/plugins/booking-com"],
+  ["expedia","https://chatgpt.com/plugins/expedia"],
+  ["tripadvisor","https://chatgpt.com/plugins/tripadvisor"],
+  ["doordash","https://chatgpt.com/plugins/doordash"],
+  ["instacart","https://chatgpt.com/plugins/instacart"],
+  ["target","https://chatgpt.com/plugins/target"],
+  ["alltrails","https://chatgpt.com/plugins/alltrails"],
+]);
+const categories = new Set(['Productivity','Engineering & IT','Operations','Design & Creative','Data','Finance','Entertainment','Travel','Other']);
 export function validate(c) {
   if (c.schema !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(c.checkedOn) ||
       c.directory !== 'https://chatgpt.com/plugins' || c.catalogSource !== 'https://openai.com/business/plugins/' ||
@@ -17,7 +30,7 @@ export function validate(c) {
     if (Object.keys(x).some(k => !['id','name','category','publisher','topics','listing','bridgeStatus','guide'].includes(k)) ||
         !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(x.id) || ids.has(x.id) ||
         !['name','category','publisher','topics'].every(k => typeof x[k] === 'string' && x[k].trim() && x[k].length <= 160) ||
-        x.listing !== c.catalogSource + x.id + '/' ||
+        !categories.has(x.category) || x.listing !== (chatgptListingById.get(x.id) ?? (c.catalogSource + x.id + '/')) ||
         x.bridgeStatus !== (guideById.has(x.id) ? 'operator-preview' : 'reference-only') || x.guide !== guideById.get(x.id)) throw Error('Invalid catalog entry');
     ids.add(x.id);
   }
@@ -54,7 +67,7 @@ export function render(c) {
   const options = [...new Set(rows.map(r=>r.category))].sort().map(v=>'<option>'+esc(v)+'</option>').join('');
   const cards = rows.map(r => {
     const preview = r.bridgeStatus === 'operator-preview';
-    return '<article data-id="'+esc(r.id)+'" data-kind="'+r.bridgeStatus+'" data-group="'+esc(r.category)+'" data-key="'+esc([r.name,r.category,r.publisher,r.topics].join(' '))+'"><small>'+esc(r.category)+'</small><h2>'+esc(r.name)+'</h2><p>'+esc(r.topics)+'</p><small>Listing developer: '+esc(r.publisher)+'</small><p class="status">'+(preview?'Local operator preview available · not connected here':'Reference only · not connected here')+'</p>'+link(r.listing,'OpenAI listing for '+r.name)+(preview?link(r.guide,'OpenMind preview guide'):'')+'</article>';
+    return '<article data-id="'+esc(r.id)+'" data-kind="'+r.bridgeStatus+'" data-group="'+esc(r.category)+'" data-key="'+esc([r.name,r.category,r.publisher,r.topics].join(' '))+'"><small>'+esc(r.category)+'</small><h2>'+esc(r.name)+'</h2><p>'+esc(r.topics)+'</p><small>Listing developer: '+(r.publisher === 'App developer' ? 'Not named in listing' : esc(r.publisher))+'</small><p class="status">'+(preview?'Local operator preview available · not connected here':'Reference only · not connected here')+'</p>'+link(r.listing,'OpenAI listing for '+r.name)+(preview?link(r.guide,'OpenMind preview guide'):'')+'</article>';
   }).join('\n');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${digest(js)}; style-src ${digest(css)}; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
