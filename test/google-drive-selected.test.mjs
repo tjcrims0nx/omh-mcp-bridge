@@ -20,7 +20,9 @@ function rig() {
     constructor(id){assert.equal(id,'DOCUMENTS');} setMimeTypes(m){assert.equal(m,doc);return this;}
     setMode(m){assert.equal(m,'LIST');return this;} setSelectFolderEnabled(v){assert.equal(v,false);return this;}
   }
-  const host={now:()=>f.clock,oauth:{
+  f.expiries=[]; f.ended=0;
+  const host={now:()=>f.clock, scheduleExpiry(fn,ms){const e={fn,ms,cancelled:false};f.expiries.push(e);return e;},
+    cancelExpiry(e){e.cancelled=true;},onExpired(){f.ended++;},oauth:{
     initTokenClient(config){f.auth=config;return {requestAccessToken(){f.requested=true;}};},
     revoke(token,cb){assert.equal(token,f.marker);f.revocations++;cb({successful:true});}},
     picker:{PickerBuilder:Builder,DocsView:View,ViewId:{DOCUMENTS:'DOCUMENTS'},DocsViewMode:{LIST:'LIST'},
@@ -89,4 +91,33 @@ test('only fixed operator assets served, no data routes or cross-origin requests
     assert.equal((await get('/',{method:'POST'})).status,404);assert.equal((await get('/',{headers:{host:'bad.invalid'}})).status,404);
     assert.equal((await get('/',{headers:{origin:'https://other.invalid'}})).status,404);
   } finally {server.closeAllConnections();server.close();await once(server,'close');}
+});
+
+test('idle expiry invalidates the selected Doc without a host poll, fetch, or revocation',async()=>{
+  const f=rig(); await f.join(); await f.select(); const timer=f.expiries[0];
+  assert.equal(timer.ms,3585000); assert.equal(f.ended,0); timer.fn();
+  assert.equal(f.ended,1); assert.equal(timer.cancelled,true); timer.fn(); assert.equal(f.ended,1);
+  assert.deepEqual(f.c.state(),{connected:false,selected:false,busy:false});
+  assert.equal(f.calls.length,0); assert.equal(f.revocations,0);
+});
+test('stale expiry callbacks cannot clear a newer session',async()=>{
+  const f=rig(); await f.join(); const first=f.expiries[0]; await f.c.disconnect(); await f.join();
+  first.fn(); assert.equal(first.cancelled,true); assert.equal(f.c.state().connected,true); assert.equal(f.ended,0);
+  f.expiries[1].fn(); assert.equal(f.ended,1); assert.equal(f.c.state().connected,false);
+});
+test('expiry closes active picker; its late selection cannot restore a document',async()=>{
+  const f=rig(); await f.join(); const result=f.c.choose(); f.expiries[0].fn();
+  f.pick({action:'picked',docs:[{id:'demoDoc',name:'Demo',mimeType:doc}]});
+  await rejects(result,'CANCELLED'); assert.equal(f.closed,1); assert.equal(f.c.state().selected,false);
+});
+test('expiry during export aborts read and cannot deliver stale text',async()=>{
+  const f=rig(); await f.join(); await f.select(); let finish, started;
+  const pending=new Promise(r=>{started=r}); f.queue.push(()=>meta(),()=>new Promise(r=>{finish=r;started();}));
+  const p=f.c.preview(); await pending; f.expiries[0].fn(); finish(plain('stale'));
+  await rejects(p,'SESSION_ENDED'); assert.equal(f.ended,1); assert.equal(f.calls.length,2);
+});
+test('current 401 clears the same session and cancels its scheduled expiry',async()=>{
+  const f=rig(); await f.join(); await f.select(); f.queue.push(()=>new Response(null,{status:401}));
+  await rejects(f.c.preview(),'RECONNECT_REQUIRED'); assert.equal(f.ended,1);
+  assert(f.expiries[0].cancelled); f.expiries[0].fn(); assert.equal(f.ended,1);
 });

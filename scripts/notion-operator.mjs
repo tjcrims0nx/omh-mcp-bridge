@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import { createNotionPageConnector } from '../src/connectors/notion-pages.mjs';
+import { offerAttachment } from './selected-attachment.mjs';
 import { displayText } from './connector-display.mjs';
 
 const SECURE = 'https://localhost:43720/notion/callback';
@@ -51,7 +52,7 @@ export async function startCallback({ uri, authUrl, finish, ssl, signal }) {
   return {result,close};
 }
 
-export async function runNotionOperator(connector,{ask,say,callback}) {
+export async function runNotionOperator(connector,{ask,say,callback,save}) {
   let listener;
   try {
     say('Notion • session only. Preview one chosen page and its supported first-level text. No workspace search, child traversal, files or writes.');
@@ -69,8 +70,10 @@ export async function runNotionOperator(connector,{ask,say,callback}) {
     if ((await ask('Preview that page in this terminal? Type READ or Enter to disconnect: ')).trim()!=='READ') return;
     const p=await connector.readSelectedPage();
     say('Selected page: '+displayText(p.title,1024));
-    for (const line of p.text.slice(0,16384).split('\n')) say('  '+displayText(line,16384));
+    const lines=p.text.slice(0,16384).split('\n').map(line=>displayText(line,16384));
+    for (const line of lines) say('  '+line);
     if (p.partial) say('[Partial preview: unsupported blocks or remaining content were not fetched.]');
+    await offerAttachment('notion',displayText(p.title,1024),lines.join('\n'),Boolean(p.partial),{ask,say,save,current:()=>{const s=connector.status();return s.connected&&s.hasSelectedPage;}});
   } finally {
     listener?.close();
     const d=await connector.disconnect();

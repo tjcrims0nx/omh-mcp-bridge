@@ -86,11 +86,15 @@ Open **[the built-in skills directory](skills/index.html)** from an extracted so
 
 The Bridge exposes the same three original guides through standard MCP `resources/list` and `resources/read`: `omh-skill://catalog/bug-report`, `omh-skill://catalog/release-notes` and `omh-skill://catalog/accessibility-review`. Clients must support MCP resources; tool-only clients can use the offline directory. These [Agent Skills](https://agentskills.io/specification) documents are maintained with the Bridge. They do not register new tools, install third-party code or connect external accounts.
 
+Under **External skills**, search the two curated listing references (Anthropic’s document co-authoring and Vercel Labs’ web design guidelines), or follow the link to [skills.sh](https://www.skills.sh/) in your own browser. These listings are references, not installed skills. Under **Preview a file**, choose a local `SKILL.md` (single-line name and description only; frontmatter must end within the first 8 KiB) or a saved skills.sh search-result JSON (up to 200 GitHub listings). Files are limited to 256 KiB; only bounded metadata is displayed, locally in the browser. There is no live registry search, credential prompt, instruction execution or installer.
+
 To refresh the directory and portable Markdown after editing `src/skill-catalog.mjs`, run `node scripts/build-skill-directory.mjs`. Use `--check` to detect stale generated files.
 
 ## Account connectors
 
-Open the [Connections directory](connectors/index.html) for Google Drive & Docs, GitHub, and Notion, or follow the [operator setup guide](docs/connected-accounts.md). Each provider has its own consent, manual resource selection, explicit read and disconnect. This is separate from the five existing MCP evidence tools and the offline skills catalog. No account or content is available by default.
+Open the [Connections directory](connectors/index.html) for Google Drive & Docs, GitHub, and Notion, or follow the [operator setup guide](docs/connected-accounts.md). Each provider has its own consent, manual resource selection, explicit read and disconnect. This is separate from the five existing MCP evidence tools and the offline skills catalog. No account or content is available by default. The current local flows require a trusted operator host; Drive and Notion need a browser on that host, while GitHub device approval can use a separate browser. Provider registration and consent are required; end-to-end iPhone sign-in and live accounts are not verified.
+
+To use a selected preview in Harness, explicitly review and save a local text file of up to 16 KiB (including the provider/item labels), then select it manually using **+ → Files** and review the draft before sending. See [selected preview attachment](docs/connectors/selected-preview-attachment.md). Saving does not send to a model, create a live link or grant account tools. This is not an integrated sign-in picker inside Harness.
 
 ## Desktop quick start
 

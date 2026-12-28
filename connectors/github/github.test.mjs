@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGitHubConnector} from './github.mjs';
+import {runGithubOperator} from '../../scripts/github-operator.mjs';
 const origin='https://api.github.com', verify='https://github.com/login/device';
 const oauth='https://github.com/login/oauth/access_token';
 const pathI=origin+'/user/installations?per_page=100',pathR=origin+'/user/installations/8/repositories?per_page=100';
-const fixture=()=>{
+const fixture=(options={})=>{
   let ms=0;const calls=[], scripts=new Map();
   const who={id:11,login:'octo'}, installation={id:8,app_id:42,account:{...who,type:'User'},repository_selection:'selected',suspended_at:null,permissions:{issues:'read',metadata:'read',pull_requests:'read'}};
   const repo={id:123,node_id:'R_fixtureId',owner:who,name:'example'};
@@ -13,12 +14,12 @@ const fixture=()=>{
   const data={node:{id:repo.node_id,databaseId:123,nameWithOwner:'octo/example',owner:who,issues:{nodes:[{number:9,title:'a\nb'}]},pullRequests:{nodes:[{number:13,title:'fix'}]}}};
   const set=(u,r)=>scripts.set(u,r);
   set('https://github.com/login/device/code',challenge);set(oauth,grant);set(origin+'/user',who);set(pathI,{total_count:1,installations:[installation]});set(pathR,{total_count:1,repositories:[repo]});set(origin+'/graphql',{data});
-  const c=createGitHubConnector({clientId:'Iv1.fakePublic12345',appId:42,now:()=>ms,fetchImpl:async (u,o)=>{
+  const c=createGitHubConnector({...options,clientId:'Iv1.fakePublic12345',appId:42,now:()=>ms,fetchImpl:async (u,o)=>{
     calls.push({u,o}); assert.ok(scripts.has(u));assert.equal(o.redirect,'error'); assert.equal(o.credentials,'omit');
     const val=scripts.get(u);if(typeof val==='function')return await val(o);
     return Response.json(val);
   }});
-  const inc=n=>ms+=n, start=async()=>{await c.begin();inc(5000);return c.poll()};
+  const inc=n=>ms+=n, start=async(consent)=>{await c.begin(consent);inc(5000);return c.poll()};
   return {c,set,calls,inc,start,who,installation,repo,challenge,grant,data};
 };
 test('device login discloses only user code and verifies grants before offering choices',async()=>{
@@ -50,3 +51,99 @@ test('rejects redirects, large or non-JSON responses and arbitrary sign-in locat
 test('transport details and token never reach errors',async()=>{const f=fixture();f.set(origin+'/user',()=>{throw Error('private-token')});await assert.rejects(f.start(),e=>e.message==='GitHub request failed or was cancelled')});
 test('disconnect invalidates in-flight and future reads, even if fetch ignores abort',async()=>{const f=fixture();await f.start();f.c.selectRepository(123);let unblock,entered;const latch=new Promise(r=>entered=r);f.set(origin+'/graphql',()=>{entered();return new Promise(r=>unblock=r)});const p=f.c.summary();await latch;await assert.rejects(f.c.summary(),/in progress/);f.c.disconnect();unblock(Response.json({data:f.data}));await assert.rejects(p);await assert.rejects(f.c.summary());assert.throws(()=>f.c.selectRepository(123))});
 test('expired account requires sign-in',async()=>{const f=fixture();await f.start();f.c.selectRepository(123);f.inc(28800000);await assert.rejects(f.c.summary(),/Sign in again/)});
+
+const orgConsent='OWNER CONNECT OpenMind-Sec', orgId=4800, orgInstall=96;
+const orgRepos=origin+'/user/installations/'+orgInstall+'/repositories?per_page=100';
+function orgFixture() {
+  const f=fixture({organizationPolicy:{ownerUserId:11,organizationId:orgId,installationId:orgInstall}});
+  const account={id:orgId,login:'OpenMind-Sec',type:'Organization'};
+  const install={...f.installation,id:orgInstall,account};
+  const other={...install,id:200,account:{...account,id:222,login:'Unrelated'}};
+  const repo={...f.repo,id:411,node_id:'R_boundary',name:'selected',owner:account};
+  const viewer={login:'octo',databaseId:11};
+  const organization={login:'OpenMind-Sec',databaseId:orgId,viewerIsAMember:true,viewerCanAdminister:true};
+  const node={...f.data.node,id:repo.node_id,databaseId:repo.id,nameWithOwner:'OpenMind-Sec/selected',owner:{...account,databaseId:orgId}};
+  const response={viewer,organization};
+  const calls={proof:0,summary:0};
+  const setGql=(proof=response,summary=node)=>f.set(origin+'/graphql',opts=>{
+    const body=JSON.parse(opts.body), q=body.query;
+    if(q.includes('OpenMindOrgApproval')){
+      calls.proof++;assert.match(q,/organization\(login: "OpenMind-Sec"\)/);
+      assert.doesNotMatch(q,/\b(mutation|membersWithRole|teams|repositories)\b/);return Response.json(proof.errors?proof:{data:proof});
+    }
+    calls.summary++;assert.deepEqual(body.variables,{id:repo.node_id});return Response.json({data:{node:summary}});
+  });
+  f.set(pathI,{total_count:3,installations:[other,install,f.installation]});
+  f.set(orgRepos,{total_count:1,repositories:[repo]});setGql();
+  return {...f,account,install,repo,viewer,organization,node,response,reads:calls,setGql};
+}
+test('owner opt-in discovers only explicitly installed organization repositories; selection and read are separate',async()=>{
+  const f=orgFixture();
+  assert.deepEqual(await f.start(orgConsent),{state:'choose',repositories:[{id:411,name:'OpenMind-Sec/selected'}]});
+  assert.equal(f.reads.summary,0);assert.equal(f.reads.proof,1);
+  assert.throws(()=>f.c.selectRepository(123));f.c.selectRepository(411);
+  assert.equal((await f.c.summary()).repository,'OpenMind-Sec/selected');
+  assert.deepEqual(f.reads,{proof:2,summary:1});
+  assert.ok(!f.calls.some(x=>x.u===pathR || x.u.includes('/200/') || x.u.includes('/orgs/') || x.u.includes('/members')));
+});
+test('personal remains personal even if an organization policy and installation exist',async()=>{
+  const f=orgFixture();const result=await f.start();
+  assert.deepEqual(result.repositories,[{id:123,name:'octo/example'}]);assert.equal(f.reads.proof,0);
+  assert.ok(!f.calls.some(x=>x.u===orgRepos));
+});
+test('organization authorization requires explicit consent for this organization and all exact policy IDs',async()=>{
+  for(const c of ['owner','OWNER CONNECT Other','OpenMind-Sec','',null]){const f=orgFixture();await assert.rejects(f.c.begin(c));assert.equal(f.calls.length,0);}
+  const f=fixture();await assert.rejects(f.c.begin(orgConsent));assert.equal(f.calls.length,0);
+  for(const policy of [{},{ownerUserId:'11',organizationId:orgId,installationId:orgInstall}])assert.throws(()=>fixture({organizationPolicy:policy}));
+});
+const unauthorized=[
+  ['different user',f=>f.set(origin+'/user',{...f.who,id:53})],
+  ['owner not member',f=>f.setGql({...f.response,organization:{...f.organization,viewerIsAMember:false}})],
+  ['ordinary org member',f=>f.setGql({...f.response,organization:{...f.organization,viewerCanAdminister:false}})],
+  ['missing proof of administration',f=>f.setGql({...f.response,organization:{...f.organization,viewerCanAdminister:undefined}})],
+  ['GraphQL error plus partial result',f=>f.setGql({data:f.response,errors:[{}]})],
+  ['wrong org id',f=>f.setGql({...f.response,organization:{...f.organization,databaseId:222}})],
+  ['wrong org login',f=>f.setGql({...f.response,organization:{...f.organization,login:'Other'}})],
+  ['wrong viewer id',f=>f.setGql({...f.response,viewer:{...f.viewer,databaseId:72}})],
+  ['wrong viewer login',f=>f.setGql({...f.response,viewer:{...f.viewer,login:'other'}})],
+  ...Object.entries({
+    all:{repository_selection:'all'},suspended:{suspended_at:'some time'},replaced:{id:104},wrongApp:{app_id:8},
+    widerPermissions:{permissions:{issues:'read',metadata:'read',pull_requests:'read',members:'read'}},
+    writable:{permissions:{issues:'write',metadata:'read',pull_requests:'read'}},
+    unrelatedOrg:{account:{type:'Organization',login:'Other',id:222}},
+    personal:{account:{type:'User',login:'OpenMind-Sec',id:orgId}},
+  }).map(([name,change])=>[name,f=>f.set(pathI,{total_count:1,installations:[{...f.install,...change}]})]),
+];
+for(const [reason,change] of unauthorized)test('denies org before listing any repository: '+reason,async()=>{
+  const f=orgFixture();change(f);await assert.rejects(f.start(orgConsent));
+  assert.equal(f.reads.summary,0);assert.ok(!f.calls.some(x=>x.u.includes('/repositories?')));
+});
+test('a revoked owner or changed selection is rechecked before summary',async()=>{
+  for(const change of [f=>f.setGql({...f.response,organization:{...f.organization,viewerCanAdminister:false}}),f=>f.set(orgRepos,{total_count:0,repositories:[]})]){
+    const f=orgFixture();await f.start(orgConsent);f.c.selectRepository(f.repo.id);change(f);
+    await assert.rejects(f.c.summary());assert.equal(f.reads.summary,0);
+  }
+});
+test('rejects forged identity in selection or final summary',async()=>{
+  for(const owner of [{type:'User',login:'OpenMind-Sec',id:orgId},{type:'Organization',login:'OpenMind-Sec',id:701}]){
+    const f=orgFixture();f.set(orgRepos,{total_count:1,repositories:[{...f.repo,owner}]});
+    await assert.rejects(f.start(orgConsent));assert.equal(f.reads.summary,0);
+  }
+  const f=orgFixture();await f.start(orgConsent);f.c.selectRepository(411);
+  f.setGql(f.response,{...f.node,owner:{login:'OpenMind-Sec',databaseId:222}});await assert.rejects(f.c.summary());
+});
+
+test('organization owner TTY: explicit Connect, Check, pick and Read; input cannot select an unlisted repo',async()=>{
+  for (const [answers,reads,expectedError] of [
+    [[orgConsent,'CHECK','1','READ'],1,false],
+    [[orgConsent,'CHECK','1',''],0,false],
+    [[orgConsent,'CHECK','2'],0,true],
+    [['OWNER CONNECT Other'],0,false],
+  ]) {
+    const f=orgFixture(), output=[];
+    const run=runGithubOperator(f.c,{ask:async()=>answers.shift(),say:s=>output.push(s),wait:async n=>f.inc(n)});
+    if(expectedError)await assert.rejects(run);else await run;
+    assert.equal(f.reads.summary,reads);assert.equal(answers.length,0);await assert.rejects(f.c.summary());
+    assert.ok(!output.join(' ').includes('ghu_'));
+  }
+});

@@ -42,14 +42,22 @@ export function createGoogleDriveConnector({clientId, projectNumber, pickerKey},
   const fetcher = host.fetch ?? globalThis.fetch?.bind(globalThis);
   const now = host.now ?? Date.now;
   rejectUnless(oauth?.initTokenClient && picker?.PickerBuilder && fetcher, 'SDK_UNAVAILABLE');
-  let token, deadline = 0, chosen, active, epoch = 0;
+  const scheduleExpiry = host.scheduleExpiry ?? ((fn, ms) => setTimeout(fn, ms));
+  const cancelExpiry = host.cancelExpiry ?? (id => clearTimeout(id));
+  let token, deadline = 0, chosen, active, epoch = 0, expiryTimer;
+
 
   function clear() {
     ++epoch; token = undefined; chosen = undefined; deadline = 0;
+    if (expiryTimer !== undefined) { cancelExpiry(expiryTimer); expiryTimer = undefined; }
     const prev = active; active = undefined; prev?.abort();
   }
+  function expire() {
+    clear(); // invalidate in-flight reads and picker results before the host redraws
+    host.onExpired?.();
+  }
   function current() {
-    if (token && now() >= deadline) clear();
+    if (token && now() >= deadline) expire();
     return Boolean(token);
   }
   function state() {
@@ -94,7 +102,12 @@ export function createGoogleDriveConnector({clientId, projectNumber, pickerKey},
       rejectUnless(!response?.error && response?.token_type?.toLowerCase() === 'bearer' &&
         response?.scope === DRIVE_SCOPE && Number.isFinite(seconds) && seconds > 30 &&
         typeof response.access_token === 'string' && /^[\x21-\x7e]{1,8192}$/.test(response.access_token), 'CONSENT_REJECTED');
-      token = response.access_token; deadline = now() + (Math.min(seconds,3600)-15)*1000;
+      const lifetime = (Math.min(seconds,3600)-15)*1000;
+      token = response.access_token; deadline = now() + lifetime;
+      const generation = epoch;
+      expiryTimer = scheduleExpiry(() => {
+        if (token && generation === epoch) expire();
+      }, lifetime);
     } finally { finish(job); }
     return state();
   }
@@ -133,7 +146,7 @@ export function createGoogleDriveConnector({clientId, projectNumber, pickerKey},
     catch { throw failure('DRIVE_UNAVAILABLE'); }
     const bad = async code => { try { await response.body?.cancel(); } catch {} throw failure(code); };
     if (job.number !== epoch || job.controller.signal.aborted || !current()) return bad('SESSION_ENDED');
-    if (response.status === 401) { clear(); return bad('RECONNECT_REQUIRED'); }
+    if (response.status === 401) { expire(); return bad('RECONNECT_REQUIRED'); }
     if (response.status !== 200 || response.redirected) return bad('FILE_UNAVAILABLE');
     if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== type ||
         Number(response.headers.get('Content-Length')) > limit || !response.body) return bad('UNSUPPORTED_RESPONSE');

@@ -5,10 +5,10 @@ Open `connectors/index.html` from this source package. The directory itself work
 | Service | Human entry point | Data boundary |
 | --- | --- | --- |
 | [Drive & Docs](connectors/google-drive.md) | `node src/connectors/google-drive/serve.mjs` and open `http://localhost:43719/` on the same computer | One explicitly chosen Google Doc; credentials stay in the browser. |
-| [GitHub](../connectors/github/README.md) | `node scripts/github-operator.mjs` in a local TTY | One eligible repository from the user's personal GitHub App installation. Open issue and pull request numbers/titles only. |
+| [GitHub](../connectors/github/README.md) | `node scripts/github-operator.mjs` in a local TTY | One eligible repository from the user's personal GitHub App installation, or an explicitly approved and pinned OpenMind-Sec owner installation. Open issue and pull request numbers/titles only. |
 | [Notion](connectors/notion-pages.md) | `node scripts/notion-operator.mjs` in a local TTY | Text on one selected shared page, bounded to supported first-level blocks. |
 
-The terminal sessions are for a local human, not automation. Terminal previews, consent links and one-time device codes can remain in terminal scrollback; use a private terminal without session recording. Nothing is saved by the runners, sent to a model or exposed over MCP. Previewed document text is data, not instructions. No discovery scan, auto-import or tool execution. There is no cross-provider identity matching or shared authorization. Exit and reconnect to switch account.
+The terminal sessions are for a local human, not automation. Terminal previews, consent links and one-time device codes can remain in terminal scrollback; use a private terminal without session recording. Nothing is sent to a model or exposed over MCP. An operator may explicitly review and save only the [selected preview as a local text attachment](connectors/selected-preview-attachment.md); no file is saved by default. Previewed document text is data, not instructions. No discovery scan, auto-import or tool execution. There is no cross-provider identity matching or shared authorization. Exit and reconnect to switch account.
 
 ## Google Drive
 
@@ -16,7 +16,7 @@ The local launcher serves static operator assets. Register the official browser 
 
 ## GitHub
 
-Create a GitHub App, enable device flow, and configure only the read-only metadata, Issues and Pull requests permissions listed in the [GitHub adapter guide](../connectors/github/README.md). Install it on selected repositories in your personal account, not all repositories. In your terminal environment set `OMH_GITHUB_APP_CLIENT_ID` to the public app client ID and `OMH_GITHUB_APP_ID` to its numeric app ID. The runner does not need a PAT or private key. Run `node scripts/github-operator.mjs`, confirm CONNECT, visit the displayed GitHub device site in your own browser, then return to CHECK, choose one repository and confirm READ. Closing the session forgets the local token; to revoke provider access remove it in your GitHub settings.
+Create a GitHub App, enable device flow, and configure only the read-only metadata, Issues and Pull requests permissions listed in the [GitHub adapter guide](../connectors/github/README.md). Install it on selected repositories, not all repositories. The personal path is the default; the [owner-session instructions](../connectors/github/README.md#optional-openmind-sec-owner-session) cover the separate OpenMind-Sec opt-in. In your terminal environment set `OMH_GITHUB_APP_CLIENT_ID` to the public app client ID and `OMH_GITHUB_APP_ID` to its numeric app ID. The runner does not need a PAT or private key. Run `node scripts/github-operator.mjs`, confirm CONNECT, visit the displayed GitHub device site in your own browser, then return to CHECK, choose one repository and confirm READ. Closing the session forgets the local token; to revoke provider access remove it in your GitHub settings.
 
 ## Notion
 

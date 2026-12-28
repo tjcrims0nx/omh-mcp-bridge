@@ -4,13 +4,15 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createGitHubConnector } from '../connectors/github/github.mjs';
 
+import { offerAttachment } from './selected-attachment.mjs';
 import { displayText } from './connector-display.mjs';
 
-export async function runGithubOperator(connector, { ask, say, wait = sleep }) {
+export async function runGithubOperator(connector, { ask, say, wait = sleep, save }) {
   try {
     say('GitHub • session only. Reads names, and issue/PR numbers and titles for one selected repository. No code, comments, files or writes.');
-    if ((await ask('Start GitHub authorization? Type CONNECT or press Enter to cancel: ')).trim() !== 'CONNECT') return;
-    const d = await connector.begin();
+    const consent = (await ask('Type CONNECT for your personal account. Only if you own OpenMind-Sec and approve its selected-repository installation, type OWNER CONNECT OpenMind-Sec. Enter cancels: ')).trim();
+    if (consent !== 'CONNECT' && consent !== 'OWNER CONNECT OpenMind-Sec') return;
+    const d = await connector.begin(consent === 'CONNECT' ? 'personal' : consent);
     if (d.verificationURI !== 'https://github.com/login/device' || typeof d.userCode !== 'string' || !/^[A-Za-z0-9-]{4,20}$/.test(d.userCode)) throw new Error('Device details unavailable');
     say('Open https://github.com/login/device on your own device. Check the app identity, installation selection, and requested permissions. Never share this one-time code: ' + d.userCode);
     if ((await ask('After approving on GitHub, type CHECK to check authorization or press Enter to stop: ')).trim() !== 'CHECK') return;
@@ -35,11 +37,13 @@ export async function runGithubOperator(connector, { ask, say, wait = sleep }) {
     if ((await ask('Read the selected repository summary into this private terminal? Type READ or press Enter to disconnect: ')).trim() !== 'READ') return;
     const summary = await connector.summary();
     say('Repository: '+displayText(r.name));
+    const lines=[];
     for (const [k,title] of [['issues','Open issues'],['pullRequests','Open pull requests']]) {
       if (!Array.isArray(summary[k])) throw new Error('Invalid summary');
-      say(title+':');
-      for (const row of summary[k].slice(0,50)) say('  #'+displayText(row.number,12)+' '+displayText(row.title));
+      say(title+':');lines.push(title+':');
+      for (const row of summary[k].slice(0,10)) {const line='  #'+displayText(row.number,12)+' '+displayText(row.title);say(line);lines.push(line);}
     }
+    await offerAttachment('github',displayText(r.name),lines.join('\n'),false,{ask,say,save,current:()=>connector.isSelected(r.id)});
   } finally {
     await connector.disconnect();
     say('Local session closed. To remove the authorization itself, revoke the GitHub App in GitHub settings.');
@@ -54,7 +58,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const abort = new AbortController();
     rl.on('SIGINT',()=>{ abort.abort(); rl.close(); });
     try {
-      const c = createGitHubConnector({clientId:process.env.OMH_GITHUB_APP_CLIENT_ID,appId:Number(process.env.OMH_GITHUB_APP_ID)});
+      const ids=[process.env.OMH_GITHUB_ORG_OWNER_USER_ID,process.env.OMH_GITHUB_ORG_ID,process.env.OMH_GITHUB_ORG_INSTALLATION_ID];
+      const organizationPolicy=ids.every(x=>x===undefined) ? null : {ownerUserId:Number(ids[0]),organizationId:Number(ids[1]),installationId:Number(ids[2])};
+      const c = createGitHubConnector({organizationPolicy,clientId:process.env.OMH_GITHUB_APP_CLIENT_ID,appId:Number(process.env.OMH_GITHUB_APP_ID)});
       await runGithubOperator(c,{ask:q=>rl.question(q,{signal:abort.signal}),say:s=>process.stdout.write(s+'\n'),wait:ms=>sleep(ms,null,{signal:abort.signal})});
     } catch { console.error('Could not complete GitHub connection. Check app configuration, permissions and authorization, then try again.');process.exitCode=1; }
     finally { rl.close(); }

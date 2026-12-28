@@ -7,6 +7,11 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const esc = s => String(s).replace(/[&<>"']/g, x => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[x]));
+const previewScript = await readFile(new URL('./skill-directory-preview.js', import.meta.url), 'utf8');
+const references = [
+  ['anthropics/skills/doc-coauthoring', 'Document co-authoring', 'Writing', 'Plan and revise a document with its readers in mind.'],
+  ['vercel-labs/agent-skills/web-design-guidelines', 'Web design guidelines', 'Design', 'Review interface design and accessibility.'],
+];
 const js = `const sections = Array.from(document.querySelectorAll('[data-directory-section]'));
 for (const section of sections) {
   const q = section.querySelector('input'), c = section.querySelector('select');
@@ -27,7 +32,8 @@ for (const section of sections) {
   q.addEventListener('input', filter); c?.addEventListener('change', filter);
   section.querySelector('[data-reset]').addEventListener('click', () => { q.value = ''; if (c) c.value = ''; filter(); q.focus(); });
   section.querySelector('[data-controls]').hidden = false; filter();
-}`;
+}
+${previewScript}`;
 const css = `*{box-sizing:border-box}body{margin:0;color:#f6f2fc;background:#17131d;font:1rem/1.55 system-ui,sans-serif}main{max-width:70rem;margin:auto;padding:clamp(1rem,5vw,4rem)}header{border-bottom:1px solid #51435f;padding-bottom:1.6rem}a{color:#dcbeff}h1{font-size:clamp(2.4rem,6vw,4rem);margin:.2em 0;line-height:1.1}h2{font-size:1.65rem;margin:.25em 0}h3{font-size:1.35rem;margin:.25em 0;overflow-wrap:anywhere}nav{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.2rem}section[data-directory-section]{padding-top:2.1rem;scroll-margin-top:1rem}article code{overflow-wrap:anywhere}.kicker,.tag{color:#d7adff}.kicker{font-weight:bold;letter-spacing:.1em;text-transform:uppercase}.tag{font-size:.84rem}.intro{max-width:56ch}.controls{display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin:2rem 0 .5rem}label{display:grid;gap:.3rem}input,select,button{font:inherit;color:inherit;background:#30263a;border:1px solid #786588;border-radius:.5rem;padding:.5rem .8rem;max-width:100%}button,summary,select{cursor:pointer}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;align-items:start}article{background:#261e2e;border:1px solid #584565;border-radius:1rem;padding:1.15rem}summary{color:#e3c6ff;font-weight:600}details{margin:1rem 0 0}.guide{white-space:pre-wrap;overflow-wrap:anywhere}.source{font-size:.9rem;overflow-wrap:anywhere}.muted{color:#c7bbcF}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #dec3ff;outline-offset:3px}[hidden]{display:none!important}footer{margin-top:2rem}`;
 const hash = s => "'sha256-" + createHash('sha256').update(s).digest('base64') + "'";
 const html = `<!doctype html>
@@ -35,7 +41,7 @@ const html = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${hash(css)}; script-src ${hash(js)}; base-uri 'none'; form-action 'none'">
 <title>Directory · OpenMind MCP Bridge</title><style>${css}</style></head><body><main><header>
 <div class="kicker">OpenMind · MCP Bridge</div><h1>MCP directory</h1>
-<p class="intro">Browse documentation skills and the existing read-only tools that ship with the Bridge. This offline catalog does not connect accounts, check runtime availability or run tools.</p><nav aria-label="Directory sections"><a href="#skills">Documentation skills</a><a href="#bridge-capabilities">Bridge capabilities</a><a href="../connectors/index.html">Account connectors</a></nav></header>
+<p class="intro">Browse documentation skills and the existing read-only tools that ship with the Bridge. This offline catalog does not connect accounts, check runtime availability or run tools.</p><nav aria-label="Directory sections"><a href="#skills">Documentation skills</a><a href="#discover">External skills</a><a href="#local-preview">Preview a file</a><a href="#bridge-capabilities">Bridge capabilities</a><a href="../connectors/index.html">Account connectors</a></nav></header>
 <section id="skills" data-directory-section data-singular="skill" data-plural="skills" aria-labelledby="skills-heading">
 <h2 id="skills-heading">Documentation skills</h2><p class="intro">Open a guide here or read the same Markdown in an MCP client with resource support. These guides do not register executable tools.</p>
 <div id="controls" class="controls" data-controls hidden><label>Search skills<input id="query" type="search" placeholder="Try release notes" maxlength="160"></label>
@@ -47,6 +53,14 @@ ${skills.map(s => `<article data-category="${esc(s.category)}" data-search="${es
 <details><summary>Read guide: ${esc(s.title)}</summary><div class="guide">${esc(s.body.slice(s.body.indexOf('\n')+1).trim())}</div>
 <p class="source">MCP resource: <code>${esc(s.uri)}</code><br><a href="./${s.slug}/SKILL.md">View SKILL.md</a></p></details></article>`).join('\n')}</div>
 <p id="empty" data-empty hidden>No matching skills. Change your search or clear the filters.</p></section>
+<section id="discover" data-directory-section data-singular="reference" data-plural="references" aria-labelledby="discover-heading">
+<h2 id="discover-heading">Discover external skills</h2><p>Two selected listings from their publishers. Search these references offline or <a href="https://www.skills.sh/" rel="noreferrer">browse the full skills.sh directory</a>. Opening a listing leaves this page. Nothing is installed.</p>
+<div class="controls" data-controls hidden><label>Search external references<input type="search" id="reference-query" maxlength="160" placeholder="Try design or Anthropic"></label><button type="button" data-reset>Clear reference search</button></div><p role="status">${references.length} references</p><div class="cards">
+${references.map(([id,title,category,description]) => `<article data-search="${esc([id,title,category,description].join(' ').toLowerCase())}"><span class="tag">${esc(category)} · External reference</span><h3>${esc(title)}</h3><p>${esc(description)}</p><details><summary>Listing and publisher</summary><p class="source">${esc(id)}</p><a href="https://www.skills.sh/${esc(id)}" rel="noreferrer">View listing on skills.sh</a></details></article>`).join('')}</div>
+<p data-empty hidden>No matching external references.</p></section>
+<section id="local-preview" aria-labelledby="preview-heading"><h2 id="preview-heading">Preview a local skill or catalog</h2><p>Choose a SKILL.md to preview its name and description, or a saved <a href="https://www.skills.sh/docs/api" rel="noreferrer">skills.sh API search</a> JSON to filter its GitHub listings. Live API search requires Vercel authentication; this page never requests a token. Preview stays in this tab, never goes to the Bridge or a model, and does not install or run anything.</p>
+<p class="muted">SKILL.md supports single-line plain or quoted fields with frontmatter ending within the first 8 KiB. Multiline YAML descriptions are not supported. The body and other fields are ignored. Maximum file: 256 KiB.</p>
+<noscript>Enable JavaScript for local file preview. The links above remain available.</noscript><div class="controls" id="local-preview-controls" hidden><label>Choose a local reference file<input id="preview-file" type="file" accept=".md,.json"></label><label>Filter imported references<input id="preview-search" type="search" maxlength="160"></label><button id="preview-clear" type="button">Clear preview</button></div><p id="preview-status" role="status">No file in preview.</p><ul class="guide" id="preview-list"></ul></section>
 <section id="bridge-capabilities" data-directory-section data-singular="capability" data-plural="capabilities" aria-labelledby="capabilities-heading">
 <h2 id="capabilities-heading">Bridge capabilities</h2>
 <p class="intro">The existing built-in MCP tools inspect an operator-configured evidence database read-only. “Built in” means the capability is part of this source package, not that an endpoint or database is connected.</p>

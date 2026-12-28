@@ -2,10 +2,16 @@
 const api = 'https://api.github.com', github = 'https://github.com';
 const verificationURI = github + '/login/device';
 const allowed = ['issues','metadata','pull_requests'];
+// One owner-configured organization, never an organization picker or member list.
+const orgLogin = 'OpenMind-Sec';
+const orgProofQuery = `query OpenMindOrgApproval {
+  viewer { databaseId login }
+  organization(login: "OpenMind-Sec") { databaseId login viewerIsAMember viewerCanAdminister }
+}`;
 const query = `query OpenMindSummary($id: ID!) {
   node(id: $id) { ... on Repository {
     id databaseId nameWithOwner
-    owner { login }
+    owner { login ... on Organization { databaseId } }
     issues(first: 10, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number title } }
     pullRequests(first: 10, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number title } }
   } }
@@ -28,8 +34,15 @@ async function jsonLimited(r, max) {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } finally { reader.releaseLock(); }
 }
-export function createGitHubConnector({clientId, appId, fetchImpl=globalThis.fetch, now=Date.now}) {
+export function createGitHubConnector({clientId, appId, organizationPolicy, fetchImpl=globalThis.fetch, now=Date.now}) {
   check(typeof clientId==='string'&&/^[A-Za-z0-9_.-]{8,100}$/.test(clientId)&&safeInt(appId),'GitHub App configuration required');
+  // Copy exact, nonsecret IDs at construction. A policy alone does not grant consent.
+  const policy = organizationPolicy == null ? null : {
+    ownerUserId: organizationPolicy.ownerUserId,
+    organizationId: organizationPolicy.organizationId,
+    installationId: organizationPolicy.installationId
+  };
+  if (policy) check(Object.values(policy).every(safeInt),'Valid GitHub organization policy IDs required');
   let session = null;
   const ensure=(s)=>check(s && s===session && !s.aborter.signal.aborted,'Session closed');
   const clear = () => { if(session) { session.aborter.abort(); session.token='';session.code='';session.selection=null;session.choices.clear(); } session=null; };
@@ -50,7 +63,24 @@ export function createGitHubConnector({clientId, appId, fetchImpl=globalThis.fet
     const user=await gh(s,'/user');check(safeInt(user.id)&&loginOK(user.login),'GitHub user unavailable');
     const result=await gh(s,'/user/installations?per_page=100'); ensure(s);
     check(Array.isArray(result.installations)&&Number.isSafeInteger(result.total_count)&&result.total_count===result.installations.length&&result.total_count<=100,'Installation selection unavailable');
-    const installations=result.installations.filter(i=>i?.app_id===appId && safeInt(i.id) && i.account?.type==='User' && i.account?.id===user.id && loginOK(i.account?.login) && same(i.account.login,user.login) && i.repository_selection==='selected' && i.suspended_at===null && allowed.every(k=>i.permissions?.[k]==='read') && Object.keys(i.permissions).every(k=>allowed.includes(k)));
+    const suitable = i => i?.app_id===appId && safeInt(i.id) &&
+      i.repository_selection==='selected' && i.suspended_at===null &&
+      allowed.every(k=>i.permissions?.[k]==='read') && Object.keys(i.permissions).every(k=>allowed.includes(k));
+    if (s.organization) {
+      check(user.id===policy.ownerUserId,'Authorized organization owner required');
+      const found=result.installations.filter(i => suitable(i) && i.id===policy.installationId &&
+        i.account?.type==='Organization' && i.account.id===policy.organizationId &&
+        loginOK(i.account.login) && same(i.account.login,orgLogin));
+      check(found.length===1,'Approved selected organization installation required');
+      const proof=await gh(s,'/graphql',{query:orgProofQuery});
+      const viewer=proof?.data?.viewer, org=proof?.data?.organization;
+      check(!proof?.errors && viewer?.databaseId===user.id && loginOK(viewer.login) && same(viewer.login,user.login) &&
+        org?.databaseId===policy.organizationId && loginOK(org.login) && same(org.login,orgLogin) &&
+        org.viewerIsAMember===true && org.viewerCanAdminister===true,'Organization owner authorization unavailable');
+      return {id:found[0].id, owner:org.login, ownerId:org.databaseId};
+    }
+    const installations=result.installations.filter(i=>suitable(i) && i.account?.type==='User' &&
+      i.account.id===user.id && loginOK(i.account.login) && same(i.account.login,user.login));
     check(installations.length===1,'Install the read-only GitHub App on selected repositories in your own account');
     return {id:installations[0].id,owner:user.login,ownerId:user.id};
   };
@@ -59,15 +89,17 @@ export function createGitHubConnector({clientId, appId, fetchImpl=globalThis.fet
     check(Array.isArray(res.repositories)&&res.repositories.length===res.total_count&&res.repositories.length<=100,'Select at most 100 repositories in GitHub');
     const out=new Map();
     for(const r of res.repositories) {
-      check(safeInt(r?.id)&&nodeOK(r.node_id)&&repoOK(r.name)&&r.owner?.id===i.ownerId&&loginOK(r.owner.login)&&same(r.owner.login,i.owner)&&!out.has(r.id),'Invalid repository choice');
+      check(safeInt(r?.id)&&nodeOK(r.node_id)&&repoOK(r.name)&&r.owner?.id===i.ownerId&&(!s.organization||r.owner?.type==='Organization')&&loginOK(r.owner.login)&&same(r.owner.login,i.owner)&&!out.has(r.id),'Invalid repository choice');
       out.set(r.id,{id:r.id,node:r.node_id,name:r.name,owner:i.owner,ownerId:i.ownerId,install:i.id});
     }
     return out;
   };
   const idle=async(s,fn)=>{ ensure(s);check(!s.busy,'Operation already in progress');s.busy=true;try{return await fn()}finally{s.busy=false} };
   return Object.freeze({
-    async begin() {
-      clear(); const s=session={aborter:new AbortController(),choices:new Map(),selection:null,code:'',token:'',next:0,expiry:0,busy:false};
+    async begin(consent='personal') {
+      clear();
+      check(consent==='personal' || (consent==='OWNER CONNECT OpenMind-Sec' && policy),'Organization consent and policy required');
+      const s=session={organization:consent!=='personal',aborter:new AbortController(),choices:new Map(),selection:null,code:'',token:'',next:0,expiry:0,busy:false};
       return idle(s,async()=>{
         try{
           const d=await auth(s,'/login/device/code',{client_id:clientId});
@@ -103,11 +135,12 @@ export function createGitHubConnector({clientId, appId, fetchImpl=globalThis.fet
         check(fresh&&fresh.node===c.node&&fresh.ownerId===c.ownerId&&fresh.install===c.install&&fresh.name===c.name,'Repository selection changed');
         const d=await gh(s,'/graphql',{query,variables:{id:c.node}});ensure(s);
         const r=d?.data?.node;
-        check(!d.errors&&r?.id===c.node&&r.databaseId===c.id&&loginOK(r.owner?.login)&&same(r.owner.login,c.owner)&&typeof r.nameWithOwner==='string'&&same(r.nameWithOwner,c.owner+'/'+c.name),'GitHub summary unavailable');
+        check(!d.errors&&r?.id===c.node&&r.databaseId===c.id&&(!s.organization||r.owner?.databaseId===c.ownerId)&&loginOK(r.owner?.login)&&same(r.owner.login,c.owner)&&typeof r.nameWithOwner==='string'&&same(r.nameWithOwner,c.owner+'/'+c.name),'GitHub summary unavailable');
         const rows=xs=>{check(Array.isArray(xs)&&xs.length<=10,'Invalid GitHub summary');return xs.map(v=>{check(safeInt(v?.number),'Invalid GitHub summary');return {number:v.number,title:publicText(v.title)}})};
         return {repository:c.owner+'/'+c.name,issues:rows(r.issues?.nodes),pullRequests:rows(r.pullRequests?.nodes)};
       });
     },
+    isSelected:id=>Boolean(session?.token && now()<session.expiry && session.selection?.id===id),
     disconnect:clear
   });
 }

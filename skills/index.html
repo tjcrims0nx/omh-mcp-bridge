@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-GLfMZN9Z0IVFDozXsx4+7db4DX6fcul487jR+ig0KD0='; script-src 'sha256-V/6LWmr/R19LWINtFpOtNQDaHYyEyvKshsBq0ptgdfg='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-GLfMZN9Z0IVFDozXsx4+7db4DX6fcul487jR+ig0KD0='; script-src 'sha256-892T4oBa6SYCd5HlWOP5WjcDZHoi1/ir8Rx7vVpaaw4='; base-uri 'none'; form-action 'none'">
 <title>Directory · OpenMind MCP Bridge</title><style>*{box-sizing:border-box}body{margin:0;color:#f6f2fc;background:#17131d;font:1rem/1.55 system-ui,sans-serif}main{max-width:70rem;margin:auto;padding:clamp(1rem,5vw,4rem)}header{border-bottom:1px solid #51435f;padding-bottom:1.6rem}a{color:#dcbeff}h1{font-size:clamp(2.4rem,6vw,4rem);margin:.2em 0;line-height:1.1}h2{font-size:1.65rem;margin:.25em 0}h3{font-size:1.35rem;margin:.25em 0;overflow-wrap:anywhere}nav{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.2rem}section[data-directory-section]{padding-top:2.1rem;scroll-margin-top:1rem}article code{overflow-wrap:anywhere}.kicker,.tag{color:#d7adff}.kicker{font-weight:bold;letter-spacing:.1em;text-transform:uppercase}.tag{font-size:.84rem}.intro{max-width:56ch}.controls{display:flex;gap:1rem;flex-wrap:wrap;align-items:end;margin:2rem 0 .5rem}label{display:grid;gap:.3rem}input,select,button{font:inherit;color:inherit;background:#30263a;border:1px solid #786588;border-radius:.5rem;padding:.5rem .8rem;max-width:100%}button,summary,select{cursor:pointer}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;align-items:start}article{background:#261e2e;border:1px solid #584565;border-radius:1rem;padding:1.15rem}summary{color:#e3c6ff;font-weight:600}details{margin:1rem 0 0}.guide{white-space:pre-wrap;overflow-wrap:anywhere}.source{font-size:.9rem;overflow-wrap:anywhere}.muted{color:#c7bbcF}a:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #dec3ff;outline-offset:3px}[hidden]{display:none!important}footer{margin-top:2rem}</style></head><body><main><header>
 <div class="kicker">OpenMind · MCP Bridge</div><h1>MCP directory</h1>
-<p class="intro">Browse documentation skills and the existing read-only tools that ship with the Bridge. This offline catalog does not connect accounts, check runtime availability or run tools.</p><nav aria-label="Directory sections"><a href="#skills">Documentation skills</a><a href="#bridge-capabilities">Bridge capabilities</a><a href="../connectors/index.html">Account connectors</a></nav></header>
+<p class="intro">Browse documentation skills and the existing read-only tools that ship with the Bridge. This offline catalog does not connect accounts, check runtime availability or run tools.</p><nav aria-label="Directory sections"><a href="#skills">Documentation skills</a><a href="#discover">External skills</a><a href="#local-preview">Preview a file</a><a href="#bridge-capabilities">Bridge capabilities</a><a href="../connectors/index.html">Account connectors</a></nav></header>
 <section id="skills" data-directory-section data-singular="skill" data-plural="skills" aria-labelledby="skills-heading">
 <h2 id="skills-heading">Documentation skills</h2><p class="intro">Open a guide here or read the same Markdown in an MCP client with resource support. These guides do not register executable tools.</p>
 <div id="controls" class="controls" data-controls hidden><label>Search skills<input id="query" type="search" placeholder="Try release notes" maxlength="160"></label>
@@ -47,6 +47,14 @@ Return the notes as a draft. Do not publish, tag a release or claim a signature 
 Do not infer keyboard, screen reader or contrast test results from a screenshot alone.</div>
 <p class="source">MCP resource: <code>omh-skill://catalog/accessibility-review</code><br><a href="./accessibility-review/SKILL.md">View SKILL.md</a></p></details></article></div>
 <p id="empty" data-empty hidden>No matching skills. Change your search or clear the filters.</p></section>
+<section id="discover" data-directory-section data-singular="reference" data-plural="references" aria-labelledby="discover-heading">
+<h2 id="discover-heading">Discover external skills</h2><p>Two selected listings from their publishers. Search these references offline or <a href="https://www.skills.sh/" rel="noreferrer">browse the full skills.sh directory</a>. Opening a listing leaves this page. Nothing is installed.</p>
+<div class="controls" data-controls hidden><label>Search external references<input type="search" id="reference-query" maxlength="160" placeholder="Try design or Anthropic"></label><button type="button" data-reset>Clear reference search</button></div><p role="status">2 references</p><div class="cards">
+<article data-search="anthropics/skills/doc-coauthoring document co-authoring writing plan and revise a document with its readers in mind."><span class="tag">Writing · External reference</span><h3>Document co-authoring</h3><p>Plan and revise a document with its readers in mind.</p><details><summary>Listing and publisher</summary><p class="source">anthropics/skills/doc-coauthoring</p><a href="https://www.skills.sh/anthropics/skills/doc-coauthoring" rel="noreferrer">View listing on skills.sh</a></details></article><article data-search="vercel-labs/agent-skills/web-design-guidelines web design guidelines design review interface design and accessibility."><span class="tag">Design · External reference</span><h3>Web design guidelines</h3><p>Review interface design and accessibility.</p><details><summary>Listing and publisher</summary><p class="source">vercel-labs/agent-skills/web-design-guidelines</p><a href="https://www.skills.sh/vercel-labs/agent-skills/web-design-guidelines" rel="noreferrer">View listing on skills.sh</a></details></article></div>
+<p data-empty hidden>No matching external references.</p></section>
+<section id="local-preview" aria-labelledby="preview-heading"><h2 id="preview-heading">Preview a local skill or catalog</h2><p>Choose a SKILL.md to preview its name and description, or a saved <a href="https://www.skills.sh/docs/api" rel="noreferrer">skills.sh API search</a> JSON to filter its GitHub listings. Live API search requires Vercel authentication; this page never requests a token. Preview stays in this tab, never goes to the Bridge or a model, and does not install or run anything.</p>
+<p class="muted">SKILL.md supports single-line plain or quoted fields with frontmatter ending within the first 8 KiB. Multiline YAML descriptions are not supported. The body and other fields are ignored. Maximum file: 256 KiB.</p>
+<noscript>Enable JavaScript for local file preview. The links above remain available.</noscript><div class="controls" id="local-preview-controls" hidden><label>Choose a local reference file<input id="preview-file" type="file" accept=".md,.json"></label><label>Filter imported references<input id="preview-search" type="search" maxlength="160"></label><button id="preview-clear" type="button">Clear preview</button></div><p id="preview-status" role="status">No file in preview.</p><ul class="guide" id="preview-list"></ul></section>
 <section id="bridge-capabilities" data-directory-section data-singular="capability" data-plural="capabilities" aria-labelledby="capabilities-heading">
 <h2 id="capabilities-heading">Bridge capabilities</h2>
 <p class="intro">The existing built-in MCP tools inspect an operator-configured evidence database read-only. “Built in” means the capability is part of this source package, not that an endpoint or database is connected.</p>
@@ -87,4 +95,75 @@ for (const section of sections) {
   q.addEventListener('input', filter); c?.addEventListener('change', filter);
   section.querySelector('[data-reset]').addEventListener('click', () => { q.value = ''; if (c) c.value = ''; filter(); q.focus(); });
   section.querySelector('[data-controls]').hidden = false; filter();
-}</script></body></html>
+}
+// Browser-only preview. This file is embedded by the generator under its CSP hash.
+(() => {
+  const byId = id => document.getElementById(id);
+  const picker = byId('preview-file'), list = byId('preview-list'), search = byId('preview-search');
+  const notice = byId('preview-status');
+  let entries = [], revision = 0;
+  const invalid = () => { throw new Error('invalid'); };
+  const text = (v, max) => {
+    if (typeof v !== 'string' || !v.trim() || v.length > max || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(v)) invalid();
+    return v.trim();
+  };
+  function parseMarkdown(input) {
+    const rows = input.replace(/\r\n/g, '\n').split('\n');
+    const end = rows.indexOf('---', 1);
+    if (rows[0] !== '---' || end < 2 || end > 80) invalid();
+    const fields = new Map();
+    for (const row of rows.slice(1, end)) {
+      const m = /^(name|description): +(.+)$/.exec(row);
+      if (!m) continue; // Never interpret other metadata, nested mappings, or the body.
+      if (fields.has(m[1])) invalid();
+      let value = m[2].trim();
+      if (value.startsWith('"')) value = JSON.parse(value);
+      else if (/^'.*'$/.test(value)) value = value.slice(1, -1).replace(/''/g, "'");
+      else if (/^[!&*|>\[\]{}`%@'#]/.test(value)) invalid();
+      fields.set(m[1], text(value, m[1] === 'name' ? 64 : 1024));
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(fields.get('name') ?? '') || !fields.has('description')) invalid();
+    return [{name: fields.get('name'), detail: fields.get('description')}];
+  }
+  function parseCatalog(input) {
+    const data = JSON.parse(input)?.data;
+    if (!Array.isArray(data) || data.length > 200) invalid();
+    const seen = new Set();
+    return data.map(row => {
+      const id = text(row?.id, 196), name = text(row?.name, 128);
+      const parts = id.split('/');
+      if (row.sourceType !== 'github' || parts.length !== 3 || parts.some(s => !/^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$/.test(s)) || row.slug !== parts[2] || row.source !== parts.slice(0,2).join('/') || seen.has(id.toLowerCase())) invalid();
+      seen.add(id.toLowerCase());
+      // Link only to an independently constructed public listing, never imported URLs or instructions.
+      return {name, detail:id, link:'https://www.skills.sh/' + id};
+    });
+  }
+  function paint() {
+    list.replaceChildren(); const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const matches = entries.filter(x => terms.every(t => (x.name+' '+x.detail).toLowerCase().includes(t)));
+    for (const x of matches) {
+      const item = document.createElement('li'), title = document.createElement('strong'), detail = document.createElement('p');
+      title.textContent = x.name; detail.textContent = x.detail; item.append(title, detail);
+      if (x.link) { const a = document.createElement('a'); a.href=x.link; a.textContent='View listing on skills.sh'; a.rel='noreferrer'; item.append(a); }
+      list.append(item);
+    }
+    notice.textContent = `${matches.length} of ${entries.length} imported entries shown. These are untrusted references, not installed skills.`;
+  }
+  function clear() { revision++; entries=[]; list.replaceChildren(); search.value=''; picker.value=''; notice.textContent='No file in preview.'; }
+  byId('preview-clear').addEventListener('click', clear); search.addEventListener('input', paint);
+  picker.addEventListener('change', async () => {
+    const file = picker.files?.[0]; clear(); if (!file) return;
+    const turn = revision;
+    try {
+      const md = file.name.toLowerCase() === 'skill.md';
+      if ((!md && !/\.json$/i.test(file.name)) || file.size === 0 || file.size > 256*1024) invalid();
+      // Read only a bounded prefix for frontmatter, not the entire guide or related files.
+      const body = await file.slice(0, md ? 8192 : file.size).arrayBuffer();
+      if (turn !== revision) return;
+      const value = new TextDecoder('utf-8', {fatal:true}).decode(body);
+      entries = md ? parseMarkdown(value) : parseCatalog(value); paint();
+    } catch { if (turn === revision) notice.textContent='Cannot preview this file. Use supported SKILL.md frontmatter or a skills.sh search result JSON (up to 200 GitHub listings, 256 KiB per file).'; }
+  });
+  byId('local-preview-controls').hidden = false;
+})();
+</script></body></html>
